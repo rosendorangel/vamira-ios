@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vamira — App</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#CD7B5D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vamira">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#E9EAE7; --card:#FFFFFF; --ink:#2B2B2D; --ink2:#3C3C3F; --grey:#8C8F8C; --faint:#AEB1AE;
+    --line:#ECECEA; --hair:#E4E4E1; --coral:#CD7B5D; --coral-d:#B86846; --coral-soft:#F4E0D7; --sage:#9FBCB9;
+    --sage-deep:#79A29E; --sage-soft:#E3EDEC; --soft:#F2F2EF;
+    --shadow:0 10px 26px rgba(43,43,45,.08); --shadow-s:0 4px 14px rgba(43,43,45,.06);
+    --sans:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:var(--sans);background:#cfd3cf;min-height:100vh;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:16px;padding:30px 16px;color:var(--ink)}
+  .cap{color:#5d615c;font-size:12.5px;text-align:center;max-width:380px;line-height:1.55}
+  .cap b{color:#2B2B2D;font-weight:700}
+  .phone{width:382px;height:818px;background:#1d1d1f;border-radius:50px;padding:11px;box-shadow:0 30px 70px rgba(0,0,0,.4);position:relative}
+  .screen{width:100%;height:100%;background:var(--bg);border-radius:40px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .notch{position:absolute;top:13px;left:50%;transform:translateX(-50%);width:120px;height:30px;background:#1d1d1f;border-radius:18px;z-index:50}
+  .statusbar{height:48px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 6px;font-size:12px;font-weight:700;color:var(--ink);flex:0 0 auto}
+
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:6px 22px 8px;flex:0 0 auto}
+  .word{display:flex;align-items:center;gap:4px;font-size:21px;font-weight:800;letter-spacing:-.5px;color:var(--ink)}
+  .word .s{color:var(--coral)}
+  .word svg{width:18px;height:18px;stroke:var(--coral);fill:none;stroke-width:2;margin-left:1px}
+  .bell{width:40px;height:40px;border-radius:50%;background:var(--card);box-shadow:var(--shadow-s);display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+  .bell svg{width:18px;height:18px;stroke:var(--ink);fill:none;stroke-width:1.8}
+  .bell .badge{position:absolute;top:-2px;right:-2px;width:18px;height:18px;border-radius:50%;background:var(--coral);color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg)}
+
+  .view{display:none;flex:1 1 auto;overflow-y:auto;flex-direction:column}
+  .view.show{display:flex}
+  .view::-webkit-scrollbar,.tl::-webkit-scrollbar,.chatbody::-webkit-scrollbar{width:0}
+  .pad{padding:2px 20px 96px}
+
+  h1.big{margin:0;font-size:27px;letter-spacing:-.6px;font-weight:800;line-height:1.12}
+  .muted{color:var(--grey);font-size:13px;font-weight:500;margin-top:5px}
+  .sec{font-size:11px;font-weight:800;color:var(--faint);text-transform:uppercase;letter-spacing:1.1px;margin:20px 4px 10px}
+
+  .hero{border-radius:24px;overflow:hidden;box-shadow:var(--shadow);cursor:pointer;position:relative;margin-top:8px;background:var(--card)}
+  .hero .img{height:150px;background-size:cover;background-position:center;position:relative;display:flex;align-items:flex-end;padding:14px;background-color:var(--sage-deep)}
+  .hero .img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.12),rgba(0,0,0,.6))}
+  .hero .cap2{position:relative;z-index:2;color:#fff}
+  .hero .cap2 .nm{font-size:22px;font-weight:800;letter-spacing:-.4px}
+  .hero .cap2 .dt{font-size:12.5px;opacity:.92;margin-top:2px;font-weight:500}
+  .hero .next{padding:13px 16px;display:flex;align-items:center;gap:11px}
+  .hero .next .dot{width:34px;height:34px;border-radius:10px;background:var(--coral-soft);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .hero .next .dot svg{width:17px;height:17px;stroke:var(--coral);fill:none;stroke-width:1.8}
+  .hero .next .nx{flex:1;min-width:0}
+  .hero .next .nx .k{font-size:10px;color:var(--faint);font-weight:800;text-transform:uppercase;letter-spacing:.6px}
+  .hero .next .nx .v{font-size:13.5px;font-weight:700;color:var(--ink);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .cta{display:flex;align-items:center;gap:12px;background:var(--ink);color:#fff;border-radius:18px;padding:16px;margin-top:14px;cursor:pointer}
+  .cta .ci{width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .cta .ci svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:1.8}
+  .cta .ct{flex:1}.cta .ct .a{font-size:15px;font-weight:700}.cta .ct .b{font-size:12px;opacity:.8;margin-top:1px}
+
+  .statrow{display:flex;gap:11px;margin-top:14px}
+  .stat{flex:1;background:var(--card);border-radius:16px;box-shadow:var(--shadow-s);padding:13px}
+  .stat .n{font-size:21px;font-weight:800;letter-spacing:-.5px}
+  .stat .l{font-size:10.5px;color:var(--grey);font-weight:600;margin-top:1px}
+
+  .triphead{padding:6px 22px 8px;flex:0 0 auto}
+  .triphead .back{display:inline-flex;align-items:center;gap:5px;color:var(--ink);font-weight:700;font-size:14px;background:none;border:0;cursor:pointer;padding:4px 0}
+  .triphead h1{margin:6px 0 0;font-size:25px;font-weight:800;letter-spacing:-.5px}
+  .triphead .sub{color:var(--grey);font-size:12.5px;margin-top:5px;font-weight:500}
+  .filters{display:flex;gap:8px;padding:10px 18px 10px;flex-wrap:wrap;flex:0 0 auto}
+  .f{font-size:12px;font-weight:600;padding:7px 14px;border-radius:22px;background:transparent;border:1px solid var(--line);color:var(--grey);cursor:pointer;transition:.15s}
+  .f.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .tl{flex:1 1 auto;overflow-y:auto;padding:2px 18px 96px;position:relative}
+  .spine{position:absolute;left:52px;top:6px;bottom:80px;width:2px;background:var(--hair)}
+  .daylabel{display:flex;align-items:baseline;gap:12px;margin:24px 0 12px;position:relative;z-index:2}
+  .daylabel .dpin{width:64px;text-align:right;font-size:10px;font-weight:800;color:var(--faint);text-transform:uppercase;letter-spacing:1.2px;flex:0 0 64px}
+  .daylabel .dtxt{font-weight:700;font-size:16px}.daylabel .dtxt span{color:var(--faint);font-weight:500;font-size:11px;margin-left:8px}
+  .node{display:flex;align-items:flex-start;position:relative;margin:14px 0}
+  .time{width:46px;flex:0 0 46px;text-align:right;padding-top:5px;font-size:11.5px;font-weight:700;color:var(--ink2);line-height:1.2}
+  .time small{display:block;font-weight:600;color:var(--faint);font-size:9px}
+  .bubblewrap{position:relative;flex:1 1 auto;padding-left:30px;min-width:0}
+  .bub{position:absolute;left:-7px;top:3px;width:26px;height:26px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3;background:var(--bub-c);box-shadow:0 2px 5px rgba(43,43,45,.14);transition:transform .18s}
+  .bub svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .bub:active{transform:scale(.88)}.node.open .bub{transform:scale(1.1)}
+  .compact{padding:4px 2px 6px 2px;cursor:pointer}
+  .compact .ct{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .compact .cl{color:var(--grey);font-size:12px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+  .compact .cl .pcount{color:var(--faint)}
+  .compact .meta{display:flex;align-items:center;gap:7px;margin-top:7px}
+  .chip{display:inline-block;font-size:9.5px;font-weight:700;padding:3px 9px;border-radius:20px;background:var(--soft);color:var(--grey)}
+  .chip.warn{background:var(--coral-soft);color:var(--coral)}.chip.ok{background:var(--sage-soft);color:var(--sage-deep)}
+  .big{max-height:0;overflow:hidden;opacity:0;transition:max-height .34s ease,opacity .22s,margin .22s}
+  .node.open .big{max-height:860px;opacity:1;margin:8px 0 6px}.node.open .compact{display:none}
+  .bigcard{background:var(--card);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
+  .bhimg{position:relative;min-height:120px;display:flex;align-items:flex-end;padding:14px 16px;background-size:cover;background-position:center;background-color:var(--bub-c)}
+  .bhimg::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.12),rgba(0,0,0,.66))}
+  .bhimg .x{position:absolute;top:11px;right:14px;color:#fff;font-size:16px;cursor:pointer;z-index:2;opacity:.95}
+  .bhimg .cap{position:relative;z-index:2;color:#fff}
+  .bhimg .ttl{font-size:17px;font-weight:800;letter-spacing:-.3px;color:#fff}
+  .bhimg .sl{font-size:12px;color:rgba(255,255,255,.92);margin-top:2px;font-weight:500}
+  .bhimg .when{font-size:11px;color:rgba(255,255,255,.85);margin-top:7px;font-weight:600;letter-spacing:.3px}
+  .routewrap{padding:2px 16px 0}
+  .route{display:flex;align-items:center;gap:8px;margin:14px 0 2px}
+  .ep{flex:0 0 auto}.ep.r{text-align:right;margin-left:auto}
+  .ep .city{font-size:10.5px;color:var(--grey);font-weight:600}.ep .code{font-size:22px;font-weight:800;letter-spacing:-.5px;line-height:1.05}
+  .ep .tm{font-size:10.5px;color:var(--faint);font-weight:600;margin-top:1px}
+  .path{flex:1 1 auto;height:24px;position:relative;display:flex;align-items:center;justify-content:center;min-width:60px}
+  .path::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1.6px dashed var(--hair)}
+  .path svg{width:20px;height:20px;stroke:var(--coral);fill:none;stroke-width:1.8;background:var(--card);padding:0 4px;position:relative}
+  .bigbody{padding:4px 18px 16px}.meta-line{height:1px;background:var(--line);margin:4px 0 8px}
+  .drow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+  .drow:last-of-type{border-bottom:0}.drow .k{color:var(--grey);font-weight:500}.drow .v{font-weight:700;text-align:right;max-width:62%;color:var(--ink);word-break:break-word}.v.alert{color:var(--coral)}
+  .passes{margin-top:14px}.plabel{font-size:10px;font-weight:800;color:var(--faint);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+  .passrow{display:flex;gap:8px;flex-wrap:wrap}
+  .passchip{display:flex;align-items:center;gap:9px;background:var(--soft);border-radius:13px;padding:9px 12px 9px 9px;cursor:pointer}
+  .pcicon{width:34px;height:34px;border-radius:9px;background:var(--card);box-shadow:var(--shadow-s);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .pcicon svg{width:18px;height:18px;stroke:var(--ink);fill:none;stroke-width:1.7}
+  .pctext .pt{font-size:12px;font-weight:700;white-space:nowrap}.pctext .ps{font-size:10px;color:var(--grey);font-weight:600;margin-top:1px;white-space:nowrap}
+  .addchip{display:flex;align-items:center;gap:6px;border:1.5px dashed var(--hair);border-radius:13px;padding:11px 13px;cursor:pointer;color:var(--grey);font-size:11.5px;font-weight:700}
+  .addchip svg{width:14px;height:14px;stroke:var(--grey);fill:none;stroke-width:2}
+  .actions{display:flex;gap:8px;margin-top:14px}
+  .abtn{flex:1;border:0;background:var(--soft);color:var(--ink);font-weight:700;font-size:12px;padding:11px;border-radius:13px;cursor:pointer}.abtn.p{background:var(--coral);color:#fff}
+
+  .empty{text-align:center;padding:46px 20px;color:var(--grey)}
+  .empty .emptyt{font-size:18px;font-weight:800;color:var(--ink)}
+  .empty .emptyp{font-size:13.5px;margin-top:8px;line-height:1.55;max-width:280px;margin-left:auto;margin-right:auto}
+
+  .fwd{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:20px;text-align:center;margin-top:6px}
+  .fwd .ic{width:54px;height:54px;border-radius:16px;background:var(--coral-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+  .fwd .ic svg{width:26px;height:26px;stroke:var(--coral);fill:none;stroke-width:1.7}
+  .fwd h3{margin:0;font-size:17px;font-weight:800}
+  .fwd p{color:var(--grey);font-size:12.5px;margin:6px 0 0;font-weight:500;line-height:1.5}
+  .addr{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--soft);border-radius:13px;padding:12px 14px;margin:14px 0 4px;font-size:13px;font-weight:700;color:var(--ink)}
+  .addr .cpy{border:0;background:var(--ink);color:#fff;font-weight:700;font-size:11px;padding:7px 12px;border-radius:9px;cursor:pointer}
+  .pastenote{font-size:12px;color:var(--grey);font-weight:500;line-height:1.5;margin:14px 0 10px;text-align:center}
+  .pastenote b{color:var(--ink)}
+  .emailbox{width:100%;min-height:130px;border:1px solid var(--line);border-radius:14px;padding:13px;font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--ink);outline:none;resize:vertical;background:var(--soft)}
+  .emailbox:focus{border-color:var(--coral);background:#fff}
+  .bigbtn{width:100%;border:0;background:var(--coral);color:#fff;font-weight:800;font-size:13.5px;padding:15px;border-radius:15px;cursor:pointer;margin-top:12px}
+  .hint{font-size:11px;color:var(--faint);text-align:center;margin-top:8px;font-weight:600;line-height:1.5}
+  .opt{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;box-shadow:var(--shadow-s);padding:14px;margin-top:11px;cursor:pointer}
+  .opt .oi{width:40px;height:40px;border-radius:11px;background:var(--sage-soft);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .opt .oi svg{width:19px;height:19px;stroke:var(--sage-deep);fill:none;stroke-width:1.8}
+  .opt .ot{flex:1}.opt .ot .a{font-size:14px;font-weight:700}.opt .ot .b{font-size:11.5px;color:var(--grey);font-weight:500;margin-top:1px}
+  .opt .chev{color:var(--faint);font-size:18px}
+
+  .chatbody{flex:1 1 auto;overflow-y:auto;padding:8px 18px 150px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:84%;padding:12px 15px;border-radius:18px;font-size:13.5px;line-height:1.5}
+  .msg.bot{background:var(--card);box-shadow:var(--shadow-s);align-self:flex-start;border-bottom-left-radius:6px}
+  .msg.me{background:var(--coral);color:#fff;align-self:flex-end;border-bottom-right-radius:6px;font-weight:500}
+  .msg.bot b{color:var(--ink)}
+  .sugs{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .sug{background:var(--card);box-shadow:var(--shadow-s);color:var(--ink);font-weight:600;font-size:12px;padding:9px 13px;border-radius:20px;cursor:pointer}
+  .composer{position:absolute;bottom:78px;left:0;right:0;padding:10px 16px;background:linear-gradient(transparent,var(--bg) 22%);display:flex;gap:9px}
+  .composer input{flex:1;border:0;background:var(--card);box-shadow:var(--shadow-s);border-radius:24px;padding:13px 16px;font-size:13.5px;outline:none;font-family:var(--sans)}
+  .composer button{border:0;background:var(--coral);color:#fff;width:46px;border-radius:50%;font-size:19px;cursor:pointer;flex:0 0 auto}
+
+  .set{background:var(--card);border-radius:18px;box-shadow:var(--shadow-s);overflow:hidden;margin-bottom:12px}
+  .set .r{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .set .r:last-child{border-bottom:0}.set .r .lab{font-weight:700;font-size:13.5px}.set .r .desc{color:var(--grey);font-size:11.5px;margin-top:2px;font-weight:500}
+  .tg{width:46px;height:28px;border-radius:20px;background:#D8DAD6;position:relative;cursor:pointer;flex:0 0 auto;transition:background .2s}
+  .tg.on{background:var(--sage-deep)}.tg::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}.tg.on::after{left:21px}
+  .seg{display:flex;background:var(--soft);border-radius:11px;padding:3px;font-size:11.5px;font-weight:700}
+  .seg b{padding:6px 9px;border-radius:8px;color:var(--grey);cursor:pointer}.seg b.sel{background:var(--card);color:var(--ink);box-shadow:var(--shadow-s)}
+  .nudge{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .nudge:last-child{border-bottom:0}
+  .nudge .ni{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .nudge .ni svg{width:18px;height:18px;fill:none;stroke-width:1.8}
+  .nudge .nt{flex:1}.nudge .nt .a{font-size:13.5px;font-weight:700}.nudge .nt .b{font-size:11.5px;color:var(--grey);font-weight:500;margin-top:1px}
+
+  .overlay{position:absolute;inset:0;z-index:80;background:rgba(30,29,27,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .25s}
+  .overlay.show{opacity:1;pointer-events:auto}
+  .passsheet{width:100%;background:var(--bg);border-radius:30px 30px 40px 40px;padding:14px 20px 26px;transform:translateY(30px);transition:transform .3s;max-height:96%;overflow-y:auto}
+  .overlay.show .passsheet{transform:translateY(0)}.passsheet::-webkit-scrollbar{width:0}
+  .psbar{display:flex;align-items:center;justify-content:space-between;padding:4px 0 12px}
+  .psback{font-size:18px;cursor:pointer;width:24px}.pstitle{font-size:13px;font-weight:800}
+  .passcard{background:var(--card);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
+  .pchead{padding:16px 18px;color:#fff;background:var(--ink)}
+  .pchead .hk{font-size:10px;font-weight:700;opacity:.7;text-transform:uppercase;letter-spacing:1px}
+  .pchead .hv{font-size:19px;font-weight:800;margin-top:2px;letter-spacing:-.3px}.pchead .hsub{font-size:11.5px;opacity:.8;margin-top:3px;font-weight:500}
+  .pcgrid{display:flex;justify-content:space-between;padding:13px 18px;gap:8px}
+  .pcg{flex:1}.pcg .gk{font-size:9px;color:var(--grey);font-weight:700;text-transform:uppercase;letter-spacing:.6px}.pcg .gv{font-size:14px;font-weight:800;margin-top:2px}
+  .perf{position:relative;height:18px}
+  .perf::before,.perf::after{content:"";position:absolute;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;background:var(--bg)}
+  .perf::before{left:-12px}.perf::after{right:-12px}.perf .pd{position:absolute;left:14px;right:14px;top:50%;border-top:2px dashed var(--hair)}
+  .pccode{padding:8px 18px 6px;display:flex;flex-direction:column;align-items:center}
+  .pchint{text-align:center;font-size:10.5px;color:var(--faint);font-weight:600;padding:2px 0 16px}
+  .wallets{display:flex;gap:9px;margin-top:14px}
+  .wallet{flex:1;border:0;border-radius:14px;padding:13px;font-size:12.5px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff}
+  .wallet.g{background:var(--card);color:var(--ink);box-shadow:var(--shadow-s)}
+
+  .toast{position:absolute;bottom:96px;left:50%;transform:translateX(-50%) translateY(18px);background:var(--ink);color:#fff;padding:11px 18px;border-radius:24px;font-size:12.5px;font-weight:600;opacity:0;transition:.3s;z-index:90;pointer-events:none;box-shadow:var(--shadow);max-width:80%;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .tabbar{position:absolute;bottom:0;left:0;right:0;height:78px;background:rgba(251,251,250,.94);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;justify-content:space-around;align-items:center;padding-bottom:12px;z-index:40}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--faint);font-size:10px;font-weight:700;cursor:pointer;border:0;background:none;width:64px}
+  .tab svg{width:23px;height:23px;stroke:var(--faint);fill:none;stroke-width:1.9}
+  .tab.active{color:var(--coral)}.tab.active svg{stroke:var(--coral)}
+  .tab.addbtn span{width:50px;height:50px;border-radius:16px;background:var(--coral);color:#fff;display:flex;align-items:center;justify-content:center;font-size:27px;box-shadow:0 8px 18px rgba(205,123,93,.45);margin-top:-6px}
+  .cap2x{color:#5d615c;font-size:11px;text-align:center;max-width:380px;line-height:1.55}
+
+  @media(max-width:440px){
+    body{padding:0;gap:0;background:var(--bg);display:block}
+    .cap,.cap2x{display:none}
+    .phone{width:100%;height:100dvh;border-radius:0;padding:0;box-shadow:none}
+    .screen{border-radius:0}.notch,.statusbar{display:none}
+    .topbar{padding-top:14px}
+  }
+</style>
+</head>
+<body>
+  <div class="cap"><b>Vamira</b> — paste a real confirmation under the <b>+</b> tab and watch it parse into your trip.</div>
+  <div class="phone">
+    <div class="notch"></div>
+    <div class="screen">
+      <div class="statusbar"><span>9:41</span><span>5G · 100%</span></div>
+      <div class="topbar">
+        <div class="word">Vam<span class="s">ira</span><svg viewBox="0 0 24 24"><path d="M22 3 11 14"/><path d="M22 3l-7 19-4-8-8-4 19-7z"/></svg></div>
+        <div class="bell" onclick="go('alerts')"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="badge">2</span></div>
+      </div>
+
+      <!-- HOME -->
+      <div class="view show" id="v-home"><div class="pad">
+        <h1 class="big">Bonjour, Ro 👋</h1>
+        <div class="muted" id="homeSub">Let's build your next trip.</div>
+        <div class="hero" onclick="go('trip')">
+          <div class="img" id="homeImg" style="background-image:url('https://images.unsplash.com/photo-1500835556837-99ac94a94552?w=800')">
+            <div class="cap2"><div class="nm" id="homeName">My Trip</div><div class="dt" id="homeDates">Add your first booking</div></div>
+          </div>
+          <div class="next"><div class="dot"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+            <div class="nx"><div class="k">Next up</div><div class="v" id="homeNext">Nothing scheduled yet</div></div></div>
+        </div>
+        <div class="cta" onclick="go('add')">
+          <div class="ci"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div>
+          <div class="ct"><div class="a">Forward or paste a booking</div><div class="b">Vamira turns it into your itinerary</div></div>
+        </div>
+        <div class="sec">At a glance</div>
+        <div class="statrow">
+          <div class="stat"><div class="n" id="stStops">0</div><div class="l">Stops</div></div>
+          <div class="stat"><div class="n" id="stDays">0</div><div class="l">Days</div></div>
+          <div class="stat"><div class="n" id="stPasses">0</div><div class="l">Passes</div></div>
+        </div>
+      </div></div>
+
+      <!-- TRIP / TIMELINE -->
+      <div class="view" id="v-trip">
+        <div class="triphead">
+          <button class="back" onclick="go('home')">‹ Home</button>
+          <h1 id="tripName">My Trip</h1><div class="sub" id="tripSub">No plans yet — add one</div>
+        </div>
+        <div class="filters" id="filters">
+          <span class="f on" data-f="all" onclick="filt(this)">All</span>
+          <span class="f" data-f="travel" onclick="filt(this)">Travel</span>
+          <span class="f" data-f="hotel" onclick="filt(this)">Stays</span>
+          <span class="f" data-f="exp" onclick="filt(this)">Experiences</span>
+        </div>
+        <div class="tl" id="tl"><div class="spine"></div></div>
+      </div>
+
+      <!-- ADD -->
+      <div class="view" id="v-add"><div class="pad">
+        <h1 class="big">Add to your trip</h1><div class="muted">Forward it, or paste it below.</div>
+        <div class="fwd">
+          <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div>
+          <h3>Forward any booking email</h3>
+          <p>Flights, hotels, restaurants, cars, trains, tours, events.</p>
+          <div class="addr"><span>ro.7f3a@in.vamira.app</span><button class="cpy" onclick="copyAddr()">Copy</button></div>
+          <div class="pastenote">Forwarding goes live with the hosted build. Until then, <b>paste a confirmation below</b> and Vamira parses it right here on your device.</div>
+          <textarea id="emailIn" class="emailbox" placeholder="Paste a flight, hotel, restaurant, car, train, tour, or event confirmation here…
+
+Tip: include the dates, times, and confirmation number."></textarea>
+          <button class="bigbtn" onclick="parseAndAdd()">Parse &amp; add to my trip</button>
+          <div class="hint">Captures type, date, time, confirmation #, address &amp; phone — review and edit anything it misses.</div>
+        </div>
+        <div class="opt" onclick="loadSample()"><div class="oi"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div><div class="ot"><div class="a">Load sample trip</div><div class="b">See a finished Paris itinerary for reference</div></div><span class="chev">›</span></div>
+        <div class="opt" onclick="clearTrip()"><div class="oi"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></div><div class="ot"><div class="a">Clear my trip</div><div class="b">Start over with an empty itinerary</div></div><span class="chev">›</span></div>
+        <div class="opt" onclick="toast('Auto-import — Pro · hosted build')"><div class="oi"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/><path d="M4 7l8 6 8-6"/></svg></div><div class="ot"><div class="a">Auto-import from inbox</div><div class="b">Connect Gmail or Outlook · Pro</div></div><span class="chev">›</span></div>
+      </div></div>
+
+      <!-- ASSISTANT -->
+      <div class="view" id="v-ai">
+        <div class="triphead"><h1>Ask Vamira</h1><div class="sub">Anything about your trip</div></div>
+        <div class="chatbody" id="chat">
+          <div class="msg bot">Hi Ro 👋 Once you've added bookings, ask me things like times, confirmation numbers, addresses, or what's next.</div>
+          <div class="sugs" id="sugs">
+            <div class="sug" onclick="ask(this.innerText)">What's next on my trip?</div>
+            <div class="sug" onclick="ask(this.innerText)">What are my confirmation numbers?</div>
+            <div class="sug" onclick="ask(this.innerText)">What do I have tomorrow?</div>
+          </div>
+        </div>
+        <div class="composer"><input id="aiInput" placeholder="Ask about your trip…" onkeydown="if(event.key==='Enter')ask(this.value)"><button onclick="ask(document.getElementById('aiInput').value)">↑</button></div>
+      </div>
+
+      <!-- ALERTS -->
+      <div class="view" id="v-alerts"><div class="pad">
+        <h1 class="big">Alerts</h1><div class="muted">When Vamira nudges you.</div>
+        <div class="sec">Defaults by type</div>
+        <div class="set">
+          <div class="r"><div><div class="lab">Flight check-in</div><div class="desc">When online check-in opens</div></div><div class="seg"><b>24h</b><b class="sel">23h</b><b>off</b></div></div>
+          <div class="r"><div><div class="lab">Leave for airport</div><div class="desc">Before departure</div></div><div class="seg"><b>2h</b><b class="sel">3h</b><b>4h</b></div></div>
+          <div class="r"><div><div class="lab">Hotel &amp; dining</div><div class="desc">Day-of + 2h before</div></div><div class="tg on" onclick="this.classList.toggle('on')"></div></div>
+          <div class="r"><div><div class="lab" style="color:var(--coral)">Cancellation deadlines</div><div class="desc">48h &amp; 6h before free-cancel</div></div><div class="tg on" onclick="this.classList.toggle('on')"></div></div>
+        </div>
+        <div class="sec">Delivery</div>
+        <div class="set">
+          <div class="r"><div class="lab">Push notifications</div><div class="tg on" onclick="this.classList.toggle('on')"></div></div>
+          <div class="r"><div class="lab">Email</div><div class="tg" onclick="this.classList.toggle('on')"></div></div>
+          <div class="r"><div><div class="lab">Quiet hours</div><div class="desc">10 PM – 7 AM</div></div><div class="tg on" onclick="this.classList.toggle('on')"></div></div>
+        </div>
+      </div></div>
+
+      <!-- pass viewer -->
+      <div class="overlay" id="overlay" onclick="if(event.target===this)closePass()">
+        <div class="passsheet">
+          <div class="psbar"><span class="psback" onclick="closePass()">✕</span><span class="pstitle" id="psTitle">Pass</span><span style="width:24px"></span></div>
+          <div class="passcard">
+            <div class="pchead"><div class="hk" id="pcHk"></div><div class="hv" id="pcHv"></div><div class="hsub" id="pcHsub"></div></div>
+            <div class="pcgrid" id="pcGrid"></div><div class="perf"><div class="pd"></div></div>
+            <div class="pccode" id="pcCode"></div><div class="pchint">Tip: increase screen brightness to scan</div>
+          </div>
+          <div class="wallets"><button class="wallet" onclick="toast('Added to Apple Wallet')"> Wallet</button><button class="wallet g" onclick="toast('Added to Google Wallet')">G Wallet</button></div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+
+      <div class="tabbar">
+        <button class="tab active" id="t-home" onclick="go('home')"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
+        <button class="tab" id="t-trip" onclick="go('trip')"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Trip</button>
+        <button class="tab addbtn" onclick="go('add')"><span>+</span></button>
+        <button class="tab" id="t-ai" onclick="go('ai')"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4L3 21l1.1-9A8.4 8.4 0 1 1 21 11.5z"/></svg>Ask</button>
+        <button class="tab" id="t-alerts" onclick="go('alerts')"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>Alerts</button>
+      </div>
+
+    </div>
+  </div>
+  <div class="cap2x">Vamira · on-device parser (no server yet) · charcoal · terracotta · sage · Plus Jakarta Sans</div>
+
+<script>
+const IC={
+  flight:'<path d="M22 3 11 14"/><path d="M22 3l-7 19-4-8-8-4 19-7z"/>',
+  hotel :'<path d="M3 20V8"/><path d="M3 13h13a4 4 0 0 1 4 4v3"/><path d="M3 20H1.5M20 20h2.5"/><path d="M6.5 13v-2.5h4V13"/>',
+  food  :'<path d="M7 3v7M5 3v4a2 2 0 0 0 4 0V3M7 10v11"/><path d="M16.5 3c-1.7 0-2.8 2-2.8 4.6 0 2.2 1.1 3.4 2.8 3.4V21"/>',
+  tour  :'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6.5v11" stroke-dasharray="1.6 2.2"/>',
+  train :'<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 11h12"/><path d="M9.5 16l-2.5 4M14.5 16l2.5 4"/>',
+  car   :'<path d="M5 13l1.4-4.2A2 2 0 0 1 8.3 7.5h7.4a2 2 0 0 1 1.9 1.3L19 13"/><path d="M4 13h16v4H4z"/><circle cx="7.5" cy="17" r="1.6"/><circle cx="16.5" cy="17" r="1.6"/>',
+  event :'<circle cx="6" cy="18" r="2.4"/><circle cx="16.5" cy="16" r="2.4"/><path d="M8.4 18V6l10.5-2v12"/>',
+  qr:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v3M14 21h7"/>',
+  bars:'<path d="M4 5v14M7 5v14M10 5v14M13 5v14M16 5v14M19 5v14"/>',plus:'<path d="M12 5v14M5 12h14"/>'
+};
+function svg(t){return '<svg viewBox="0 0 24 24">'+(IC[t]||IC.tour)+'</svg>';}
+function iconSvg(t,w){return '<svg viewBox="0 0 24 24" style="width:'+w+'px;height:'+w+'px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round">'+IC[t]+'</svg>';}
+const planeSm='<svg viewBox="0 0 24 24"><path d="M2 12h17M14 7l5 5-5 5"/></svg>';
+
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function qrMatrix(seed){const n=25,rnd=mulberry32(hashStr(seed)),m=[];for(let r=0;r<n;r++){m[r]=[];for(let c=0;c<n;c++)m[r][c]=rnd()>0.5?1:0;}
+  function clr(R,C){for(let i=-1;i<8;i++)for(let j=-1;j<8;j++){const r=R+i,c=C+j;if(r>=0&&r<n&&c>=0&&c<n)m[r][c]=0;}}
+  function fnd(R,C){for(let i=0;i<7;i++)for(let j=0;j<7;j++){const e=(i===0||i===6||j===0||j===6),k=(i>=2&&i<=4&&j>=2&&j<=4);m[R+i][C+j]=(e||k)?1:0;}}
+  clr(0,0);fnd(0,0);clr(0,n-7);fnd(0,n-7);clr(n-7,0);fnd(n-7,0);return m;}
+function qrSVG(seed,px){const m=qrMatrix(seed),n=m.length,q=2,tot=n+q*2;let r='<svg width="'+px+'" height="'+px+'" viewBox="0 0 '+tot+' '+tot+'"><rect width="'+tot+'" height="'+tot+'" fill="#fff"/>';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(m[y][x])r+='<rect x="'+(x+q)+'" y="'+(y+q)+'" width="1" height="1" fill="#2B2B2D"/>';return r+'</svg>';}
+function barcodeSVG(seed,w,h){const rnd=mulberry32(hashStr(seed));let x=0,r='<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'"><rect width="'+w+'" height="'+h+'" fill="#fff"/>';while(x<w-2){const bw=1+Math.floor(rnd()*3);if(rnd()>0.42)r+='<rect x="'+x+'" y="0" width="'+bw+'" height="'+h+'" fill="#2B2B2D"/>';x+=bw+(1+Math.floor(rnd()*2));}return r+'</svg>';}
+
+const TYPE={flight:{c:"#2B2B2D",g:"travel"},train:{c:"#2B2B2D",g:"travel"},car:{c:"#2B2B2D",g:"travel"},hotel:{c:"#79A29E",g:"hotel"},food:{c:"#CD7B5D",g:"exp"},tour:{c:"#CD7B5D",g:"exp"},event:{c:"#CD7B5D",g:"exp"}};
+const Q="?w=600&q=70&auto=format&fit=crop";
+const IMG={
+  "AF83 · SFO → CDG":"https://images.unsplash.com/photo-1502602898657-3e91760cbb34"+Q,
+  "Hôtel Lumière":"https://images.unsplash.com/photo-1566073771259-6a8506099945"+Q,
+  "Dinner · Le Comptoir":"https://images.unsplash.com/photo-1414235077428-338989a2e8c0"+Q,
+  "Louvre Skip-the-Line":"https://images.unsplash.com/photo-1499856871958-5b9627545d1a"+Q,
+  "Lunch · Café Marly":"https://images.unsplash.com/photo-1517248135467-4c7edcad34c4"+Q,
+  "La Bohème · Opéra Garnier":"https://images.unsplash.com/photo-1503095396549-807759245b35"+Q,
+  "TGV → Versailles":"https://images.unsplash.com/photo-1474487548417-781cb71495f3"+Q,
+  "Car pickup · Sixt":"https://images.unsplash.com/photo-1502877338535-766e1452684a"+Q
+};
+const SAMPLE_DAYS=[
+ {_key:1,d:"18 June",lbl:"Wed",sub:"Arrival",items:[
+  {t:"flight",hr:"7:55",ap:"AM",mins:475,tt:"AF83 · SFO → CDG",sl:"Air France · Business",chip:["ok","Seat 14C"],route:{from:"San Francisco",fc:"SFO",ft:"07:55 AM",to:"Paris",tc:"CDG",tt:"03:30 PM"},when:"11h 35m · nonstop",det:{Confirmation:"PNR 8QJ2KL",Traveler:"Ro Dorangel",Gate:"D6","Check-in":["Opens 23h before","alert"]},passes:[{kind:"barcode",name:"Boarding pass",sub:"Ro Dorangel",seed:"AF83-8QJ2KL-14C",head:{hk:"Air France · AF83",hv:"SFO → CDG",hsub:"Boarding 7:05 AM · Gate D6"},grid:[["Seat","14C"],["Group","2"],["Class","Business"]]}]},
+  {t:"hotel",hr:"4:00",ap:"PM",mins:960,tt:"Hôtel Lumière",sl:"Le Marais · check-in",chip:["ok","Confirmed"],when:"Check-in 4:00 PM · Check-out 23 Jun",det:{Confirmation:"HL-4471902",Address:"12 Rue de Rivoli, 75004",Phone:"+33 1 42 00 00",Cancellation:["Passed (16 Jun)","alert"]},passes:[{kind:"qr",name:"Booking voucher",sub:"5 nights",seed:"HL-4471902",head:{hk:"Hôtel Lumière",hv:"Reservation",hsub:"12 Rue de Rivoli, 75004 Paris"},grid:[["Check-in","18 Jun"],["Check-out","23 Jun"],["Room","Deluxe"]]}]},
+  {t:"food",hr:"8:00",ap:"PM",mins:1200,tt:"Dinner · Le Comptoir",sl:"Saint-Germain · party of 3",chip:["warn","Tonight"],when:"8:00 PM · 3 guests",det:{Confirmation:"RES-77120",Address:"9 Carrefour de l'Odéon, 75006",Phone:"+33 1 44 27 07 50",Notes:"Window table requested"},passes:[]}
+ ]},
+ {_key:2,d:"19 June",lbl:"Thu",sub:"Museums",items:[
+  {t:"tour",hr:"10:00",ap:"AM",mins:600,tt:"Louvre Skip-the-Line",sl:"Guided · 2 hours",chip:["warn","Cancel ends 9 AM"],when:"Meet 9:45 AM · Pyramid entrance",det:{Confirmation:"LV-INV-553",Guide:"English",Duration:"2 hours","Free-cancel":["Ends 19 Jun, 9:00 AM","alert"]},passes:[{kind:"qr",name:"E-ticket",sub:"Admits 3",seed:"LV-INV-553-A3",head:{hk:"Musée du Louvre",hv:"Skip-the-Line",hsub:"Pyramid entrance · 10:00 AM"},grid:[["Admits","3"],["Date","19 Jun"],["Time","10:00"]]}]},
+  {t:"event",hr:"8:30",ap:"PM",mins:1230,tt:"La Bohème · Opéra Garnier",sl:"Orchestra · Row F",chip:["ok","E-ticket"],when:"Doors 8:00 PM · Curtain 8:30 PM",det:{Confirmation:"OPG-90021",Seats:"Row F, 12–14",Address:"Place de l'Opéra, 75009"},passes:[{kind:"qr",name:"E-ticket · Seat 12",sub:"Row F",seed:"OPG-90021-F12",head:{hk:"Opéra Garnier",hv:"La Bohème",hsub:"Place de l'Opéra · 8:30 PM"},grid:[["Section","Orch."],["Row","F"],["Seat","12"]]}]}
+ ]},
+ {_key:3,d:"20 June",lbl:"Fri",sub:"Day trip",items:[
+  {t:"train",hr:"8:12",ap:"AM",mins:492,tt:"TGV → Versailles",sl:"Gare Montparnasse · Coach 7",chip:["ok","Coach 7"],route:{from:"Paris",fc:"PMP",ft:"08:12 AM",to:"Versailles",tc:"VRS",tt:"08:55 AM"},when:"43m · direct",det:{Confirmation:"SNCF-66A21",Platform:"9",Seat:"Coach 7, 22",Returns:"5:40 PM"},passes:[{kind:"barcode",name:"Rail e-ticket",sub:"Coach 7, 22",seed:"SNCF-66A21-C7",head:{hk:"SNCF · TGV",hv:"Paris → Versailles",hsub:"Platform 9 · 8:12 AM"},grid:[["Coach","7"],["Seat","22"],["Class","2nd"]]}]}
+ ]}
+];
+
+let DAYS=[];
+let TRIP={name:"My Trip"};
+let activeFilter="all";
+
+/* ---------- on-device confirmation parser (no server needed) ---------- */
+const MONTHS=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+const MONTHFULL=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const WK=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function monIdx(s){return MONTHS.indexOf(s.slice(0,3).toLowerCase());}
+function parseDates(text){
+  const out=[]; let m;
+  let re=/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?/gi;
+  while(m=re.exec(text)){const mo=monIdx(m[1]),d=+m[2],y=m[3]?+m[3]:new Date().getFullYear();out.push(new Date(y,mo,d));}
+  re=/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?(?:,?\s*(\d{4}))?/gi;
+  while(m=re.exec(text)){const mo=monIdx(m[2]),d=+m[1],y=m[3]?+m[3]:new Date().getFullYear();out.push(new Date(y,mo,d));}
+  re=/\b(\d{4})-(\d{2})-(\d{2})\b/g; while(m=re.exec(text)){out.push(new Date(+m[1],+m[2]-1,+m[3]));}
+  re=/\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/g; while(m=re.exec(text)){let y=+m[3];if(y<100)y+=2000;out.push(new Date(y,+m[1]-1,+m[2]));}
+  return out.filter(function(d){return !isNaN(+d);}).sort(function(a,b){return a-b;});
+}
+function parseTime(text){
+  const m=text.match(/\b(\d{1,2}):(\d{2})\s*(a\.?m\.?|p\.?m\.?)?/i);
+  if(!m)return null;
+  let h=+m[1];const min=m[2];let ap=(m[3]||"").replace(/\./g,"").toUpperCase();
+  if(!ap){ap=h<12?"AM":"PM";}
+  let h12=h%12; if(h12===0)h12=12;
+  const mins=(ap==="PM"?(h%12)+12:(h%12))*60+(+min);
+  return {hr:h12+":"+min, ap:ap, mins:mins};
+}
+function firstLine(text){const lines=text.split("\n").map(function(s){return s.trim();});for(const l of lines){if(l.length>1&&l.length<70)return l;}return "Reservation";}
+function grab(re,text,g){const m=text.match(re);return m?(m[g||1]||"").trim():"";}
+function detectType(low){
+  function C(arr){return arr.reduce(function(n,w){return n+(low.indexOf(w)>=0?1:0);},0);}
+  const s={
+    flight:C(["flight","airline","boarding","gate","nonstop","baggage","airport","depart","pnr"])+(/\b[a-z]{2}\s?\d{2,4}\b/.test(low)?1:0),
+    hotel:C(["hotel","check-in","checkin","check in","check-out","nights","room","suite","resort","inn ","lodging"]),
+    food:C(["restaurant","table","party of","reservation for","dinner","lunch","brunch","dining","covers"]),
+    car:C(["car rental","rental car","pickup","pick-up","drop-off","vehicle","hertz","avis","sixt","enterprise","budget rent"]),
+    train:C(["train","rail","coach","platform","amtrak","eurostar","sncf","carriage"]),
+    tour:C(["tour","admission","guided","skip-the-line","excursion","activity","experience"]),
+    event:C(["ticket","concert","show","venue","doors","section","stadium","theatre","theater"])
+  };
+  let best="event",bv=0; for(const k in s){if(s[k]>bv){bv=s[k];best=k;}}
+  return bv===0?"event":best;
+}
+function parseEmail(raw){
+  const text=raw.replace(/\r/g," ").trim(); if(!text)return null;
+  const low=text.toLowerCase();
+  const t=detectType(low);
+  const conf=grab(/(?:confirmation|conf(?:irmation)?|booking|reservation|reference|record locator|itinerary|order|pnr)\b[^\n:#]*[:#]?\s*([A-Z0-9]{5,12})/i,text);
+  const phone=grab(/(\+?\d[\d().\-\s]{7,}\d)/,text);
+  const dates=parseDates(text); const d0=dates[0]||null; const d1=dates[1]||null;
+  const time=parseTime(text);
+  const route=text.match(/\b([A-Z]{3})\b\s*(?:→|->|-|–|—|to)\s*\b([A-Z]{3})\b/);
+  const flightNo=grab(/\b([A-Z]{2}\s?\d{2,4})\b/,text);
+  let addr=grab(/((?<!\d)\d{1,5}\s+[A-Za-z][A-Za-z0-9.\-'# ]+(?:street|st\.?|avenue|ave\.?|road|rd\.?|blvd|boulevard|lane|ln\.?|drive|dr\.?|way|plaza|place|pl\.?|court|ct\.?|square|sq\.?|rue|calle|via|strasse)[A-Za-z0-9.,\-'# ]*)/i,text);
+  if(!addr)addr=grab(/([A-Za-z0-9.\-'# ]+,\s*[A-Za-z .]+,?\s*\d{4,6})/,text);
+  let tt=firstLine(text);
+  if(t==="flight"){ tt=(flightNo?flightNo.replace(/\s/,"")+" · ":"")+(route?route[1]+" → "+route[2]:"Flight"); }
+  else if(route&&t==="train"){ tt="Train · "+route[1]+" → "+route[2]; }
+  const det={};
+  if(conf)det.Confirmation=conf;
+  if(d0)det.Date=(d0.getDate()+" "+MONTHFULL[d0.getMonth()])+((d1&&t==="hotel")?(" → "+d1.getDate()+" "+MONTHFULL[d1.getMonth()]):"");
+  if(time)det.Time=time.hr+" "+time.ap;
+  if(addr)det.Address=addr;
+  if(phone)det.Phone=phone;
+  det.Source="Parsed on-device";
+  const have=[d0,time,conf].filter(Boolean).length;
+  const chip = have>=2?["ok","Added"]:["warn","Check details"];
+  const sl = [t.charAt(0).toUpperCase()+t.slice(1), addr?addr.split(",")[0]:""].filter(Boolean).join(" · ").slice(0,46) || "Tap to review";
+  const res={t:t, dateObj:d0, mins:time?time.mins:1440, hr:time?time.hr:"—", ap:time?time.ap:"",
+    tt:tt, sl:sl, chip:chip, when:[det.Date,det.Time].filter(Boolean).join(" · ")||"Details inside", det:det, passes:[]};
+  if(t==="flight"&&route)res.route={from:route[1],fc:route[1],ft:time?time.hr+" "+time.ap:"",to:route[2],tc:route[2],tt:""};
+  return res;
+}
+function insertReservation(res){
+  const key = res.dateObj?res.dateObj.getTime():Infinity;
+  let day = DAYS.find(function(d){return d._key===key;});
+  if(!day){
+    day = res.dateObj
+      ? {_key:key, d:(res.dateObj.getDate()+" "+MONTHFULL[res.dateObj.getMonth()]), lbl:WK[res.dateObj.getDay()], sub:"", items:[]}
+      : {_key:key, d:"Unscheduled", lbl:"—", sub:"add a date", items:[]};
+    DAYS.push(day);
+  }
+  day.items.push(res);
+  day.items.sort(function(a,b){return (a.mins||0)-(b.mins||0);});
+  DAYS.sort(function(a,b){return a._key-b._key;});
+}
+function parseAndAdd(){
+  const box=document.getElementById('emailIn'); const text=(box.value||"").trim();
+  if(!text){toast("Paste a confirmation first");return;}
+  const res=parseEmail(text);
+  if(!res){toast("Couldn't read that — add dates/times");return;}
+  insertReservation(res);
+  box.value="";
+  toast("✓ Added "+res.tt.slice(0,26));
+  render(); refreshHeaders(); go('trip');
+}
+function loadSample(){ DAYS=JSON.parse(JSON.stringify(SAMPLE_DAYS)); TRIP.name="Paris Getaway"; render(); refreshHeaders(); go('trip'); }
+function clearTrip(){ DAYS=[]; TRIP.name="My Trip"; render(); refreshHeaders(); toast("Trip cleared"); }
+function copyAddr(){ try{navigator.clipboard.writeText("ro.7f3a@in.vamira.app");}catch(e){} toast("Address copied"); }
+
+function refreshHeaders(){
+  const stops=DAYS.reduce(function(a,d){return a+d.items.length;},0);
+  const passes=DAYS.reduce(function(a,d){return a+d.items.reduce(function(x,it){return x+((it.passes||[]).length);},0);},0);
+  const set=function(id,v){const el=document.getElementById(id);if(el)el.textContent=v;};
+  set('tripName',TRIP.name);
+  set('tripSub', stops===0?"No plans yet — add one":(stops+" stop"+(stops>1?"s":"")+" · "+DAYS.length+" day"+(DAYS.length>1?"s":"")));
+  set('homeName',TRIP.name);
+  set('homeDates', stops===0?"Add your first booking":(DAYS.length+" day"+(DAYS.length>1?"s":"")+" · "+stops+" stop"+(stops>1?"s":"")));
+  set('homeSub', stops===0?"Let's build your next trip.":"Your trip is taking shape.");
+  set('stStops',stops); set('stDays',DAYS.length); set('stPasses',passes);
+  // next-up = first item of first day
+  let nextTxt="Nothing scheduled yet";
+  for(const d of DAYS){ if(d.items.length){ const it=d.items[0]; nextTxt=it.tt+(it.hr&&it.hr!=="—"?(" · "+it.hr+" "+it.ap):""); break; } }
+  set('homeNext',nextTxt);
+}
+
+function render(){
+  const tl=document.getElementById('tl'); tl.querySelectorAll('.daylabel,.node,.empty').forEach(function(n){n.remove();});
+  const total=DAYS.reduce(function(n,d){return n+d.items.length;},0);
+  if(total===0){
+    const e=document.createElement('div'); e.className='empty';
+    e.innerHTML='<div class="emptyt">No plans yet</div><div class="emptyp">Forward or paste a booking confirmation and Vamira builds your itinerary automatically.</div><button class="bigbtn" style="max-width:260px;margin:16px auto 0" onclick="go(\'add\')">Add your first booking</button>';
+    tl.appendChild(e); return;
+  }
+  DAYS.forEach(function(day){
+    const vis=day.items.filter(function(it){return activeFilter==="all"||TYPE[it.t].g===activeFilter;}); if(!vis.length)return;
+    const dl=document.createElement('div'); dl.className='daylabel';
+    dl.innerHTML='<div class="dpin">'+day.lbl+'</div><div class="dtxt">'+day.d+'<span>'+day.sub+'</span></div>'; tl.appendChild(dl);
+    vis.forEach(function(it){
+      const di2=DAYS.indexOf(day),ii=day.items.indexOf(it),ty=TYPE[it.t];
+      const node=document.createElement('div'); node.className='node'; node.style.setProperty('--bub-c',ty.c);
+      let rows=""; for(const k in it.det){const val=it.det[k],isA=Array.isArray(val);rows+='<div class="drow"><span class="k">'+k+'</span><span class="v '+(isA&&val[1]==='alert'?'alert':'')+'">'+(isA?val[0]:val)+'</span></div>';}
+      const routeBlock=it.route?('<div class="route"><div class="ep"><div class="city">'+it.route.from+'</div><div class="code">'+it.route.fc+'</div><div class="tm">'+it.route.ft+'</div></div><div class="path">'+planeSm+'</div><div class="ep r"><div class="city">'+it.route.to+'</div><div class="code">'+it.route.tc+'</div><div class="tm">'+it.route.tt+'</div></div></div><div class="meta-line"></div>'):'';
+      const passes=it.passes||[]; let pc="";
+      passes.forEach(function(p,pi){pc+='<div class="passchip" onclick="openPass('+di2+','+ii+','+pi+')"><div class="pcicon">'+iconSvg(p.kind==='barcode'?'bars':'qr',18)+'</div><div class="pctext"><div class="pt">'+p.name+'</div><div class="ps">'+p.sub+'</div></div></div>';});
+      pc+='<div class="addchip" onclick="addPass(event)">'+iconSvg('plus',14)+' Add</div>';
+      const passNote=passes.length?(' · <span class="pcount">'+passes.length+' pass'+(passes.length>1?'es':'')+'</span>'):'';
+      const warnChip=it.chip[0]==='warn'?('<div class="meta"><span class="chip warn">'+it.chip[1]+'</span></div>'):'';
+      const img=IMG[it.tt]||'';
+      node.innerHTML='<div class="time">'+it.hr+'<small>'+it.ap+'</small></div>'+
+        '<div class="bubblewrap"><div class="bub" onclick="toggle(this)">'+svg(it.t)+'</div>'+
+          '<div class="compact" onclick="toggle(this.parentNode.querySelector(\'.bub\'))"><div class="ct">'+it.tt+'</div><div class="cl">'+it.sl+passNote+'</div>'+warnChip+'</div>'+
+          '<div class="big"><div class="bigcard"><div class="bhimg" style="background-image:url(\''+img+'\')"><span class="x" onclick="toggle(this.closest(\'.node\').querySelector(\'.bub\'))">✕</span><div class="cap"><div class="ttl">'+it.tt+'</div><div class="sl">'+it.sl+'</div><div class="when">'+it.when+'</div></div></div>'+(routeBlock?('<div class="routewrap">'+routeBlock+'</div>'):'')+
+          '<div class="bigbody">'+rows+'<div class="passes"><div class="plabel">Passes &amp; tickets</div><div class="passrow">'+pc+'</div></div>'+
+          '<div class="actions"><button class="abtn p" onclick="toast(\'Added to calendar\')">Calendar</button><button class="abtn" onclick="toast(\'Opening map…\')">Map</button><button class="abtn" onclick="toast(\'Reminder set\')">Remind</button></div></div></div></div>'+
+        '</div>';
+      tl.appendChild(node);
+    });
+  });
+}
+function toggle(bub){const node=bub.closest('.node'),was=node.classList.contains('open');document.querySelectorAll('.node.open').forEach(function(n){n.classList.remove('open');});if(!was){node.classList.add('open');setTimeout(function(){node.scrollIntoView({behavior:'smooth',block:'center'});},120);}}
+function filt(el){activeFilter=el.dataset.f;document.querySelectorAll('.f').forEach(function(f){f.classList.remove('on');});el.classList.add('on');render();}
+
+function go(name){
+  document.querySelectorAll('.view').forEach(function(v){v.classList.remove('show');});
+  document.getElementById('v-'+name).classList.add('show');
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active');});
+  const tab=document.getElementById('t-'+name); if(tab)tab.classList.add('active');
+  if(name==='trip')render();
+  const v=document.getElementById('v-'+name); if(v)v.scrollTop=0;
+}
+
+/* assistant — answers from your live trip data */
+function ask(q){q=(q||"").trim();if(!q)return;const c=document.getElementById('chat'),sg=document.getElementById('sugs');if(sg)sg.style.display='none';
+  const me=document.createElement('div');me.className='msg me';me.textContent=q;c.appendChild(me);document.getElementById('aiInput').value="";
+  const ty=document.createElement('div');ty.className='msg bot';ty.textContent='…';c.appendChild(ty);c.scrollTop=c.scrollHeight;
+  setTimeout(function(){ty.innerHTML=reply(q);c.scrollTop=c.scrollHeight;},500);}
+function reply(q){
+  q=q.toLowerCase();
+  const items=[]; DAYS.forEach(function(d){d.items.forEach(function(it){items.push(Object.assign({day:d},it));});});
+  if(!items.length)return "Add a booking first (the <b>+</b> tab), then I can answer questions about your trip.";
+  if(q.indexOf('confirmation')>=0||q.indexOf('number')>=0){
+    const list=items.filter(function(it){return it.det&&it.det.Confirmation;}).map(function(it){return it.tt+": <b>"+it.det.Confirmation+"</b>";});
+    return list.length?("Your confirmation numbers:<br>"+list.join("<br>")):"I don't see a confirmation number in what you've added yet.";
+  }
+  if(q.indexOf('next')>=0||q.indexOf('first')>=0){const it=items[0];return "Next up: <b>"+it.tt+"</b>"+(it.hr!=="—"?(" at "+it.hr+" "+it.ap):"")+(it.det&&it.det.Address?(" — "+it.det.Address):"")+".";}
+  if(q.indexOf('tomorrow')>=0||q.indexOf('day')>=0){const d=DAYS[0];return "On "+d.lbl+" "+d.d+": "+d.items.map(function(it){return it.tt+(it.hr!=="—"?(" ("+it.hr+" "+it.ap+")"):"");}).join(", ")+".";}
+  if(q.indexOf('hotel')>=0||q.indexOf('check')>=0){const h=items.find(function(it){return it.t==='hotel';});return h?("Your stay: <b>"+h.tt+"</b> — "+(h.det.Date||"")+" "+(h.det.Address||"")+".":"No hotel added yet.");}
+  if(q.indexOf('address')>=0||q.indexOf('where')>=0){const a=items.filter(function(it){return it.det&&it.det.Address;}).map(function(it){return it.tt+": "+it.det.Address;});return a.length?a.join("<br>"):"No addresses captured yet.";}
+  return "I can see "+items.length+" item"+(items.length>1?"s":"")+" in your trip. Ask about your next plan, confirmation numbers, addresses, or a specific day.";
+}
+
+function openPass(di,ii,pi){const p=DAYS[di].items[ii].passes[pi];
+  document.getElementById('psTitle').textContent=p.name;document.getElementById('pcHk').textContent=p.head.hk;
+  document.getElementById('pcHv').textContent=p.head.hv;document.getElementById('pcHsub').textContent=p.head.hsub;
+  document.getElementById('pcGrid').innerHTML=p.grid.map(function(g){return '<div class="pcg"><div class="gk">'+g[0]+'</div><div class="gv">'+g[1]+'</div></div>';}).join('');
+  document.getElementById('pcCode').innerHTML=p.kind==='barcode'?(barcodeSVG(p.seed,250,72)+'<div style="font-size:11px;letter-spacing:3px;color:#8C8F8C;font-weight:700;margin-top:6px">'+p.seed+'</div>'):qrSVG(p.seed,196);
+  document.getElementById('overlay').classList.add('show');}
+function closePass(){document.getElementById('overlay').classList.remove('show');}
+function addPass(e){e.stopPropagation();toast('Attach a pass — Photo · PDF · screenshot');}
+
+let tT;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(function(){t.classList.remove('show');},1800);}
+document.querySelectorAll('.seg').forEach(function(seg){seg.querySelectorAll('b').forEach(function(o){o.onclick=function(){seg.querySelectorAll('b').forEach(function(x){x.classList.remove('sel');});o.classList.add('sel');toast('Reminder updated');};});});
+render(); refreshHeaders();
+</script>
+</body>
+</html>
