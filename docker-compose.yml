@@ -1,0 +1,16 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment: { POSTGRES_USER: vamira, POSTGRES_PASSWORD: vamira, POSTGRES_DB: vamira }
+    volumes: [pgdata:/var/lib/postgresql/data]
+  app:
+    build: .
+    depends_on: [db]
+    ports: ["8787:8787"]
+    environment:
+      DATABASE_URL: postgres://vamira:vamira@db:5432/vamira
+      VAMIRA_MASTER_KEY: ${VAMIRA_MASTER_KEY:?set VAMIRA_MASTER_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      COOKIE_SECURE: "false"   # set true behind HTTPS
+    volumes: [objects:/data]
+volumes: { pgdata: {}, objects: {} }

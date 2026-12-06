@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+.data
+web/dist
+legacy
+docs/screenshots
+.env
+.env.*
+!.env.example
+.git

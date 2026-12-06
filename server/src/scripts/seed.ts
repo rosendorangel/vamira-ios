@@ -3,6 +3,7 @@
  * Usage: npm run seed   (demo@vamira.local / vamira-demo-2026)
  * All people, companies and numbers are fictional.
  */
+import '../env.js';
 import { createContext } from '../bootstrap.js';
 import { ingestDocument } from '../ingest/service.js';
 import { drain } from '../jobs/worker.js';

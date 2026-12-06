@@ -44,26 +44,26 @@ function loadMasterKey(dataDir: string): Buffer {
 }
 
 export function loadConfig(overrides: Partial<Config> = {}): Config {
-  const dataDir = overrides.dataDir ?? path.resolve(process.env.VAMIRA_DATA_DIR ?? path.join(process.cwd(), '.data'));
-  const provider = (process.env.AI_PROVIDER ?? (process.env.GEMINI_API_KEY ? 'gemini' : 'offline')) as AiProviderName;
+  const dataDir = overrides.dataDir ?? path.resolve(process.env.VAMIRA_DATA_DIR || path.join(process.cwd(), '.data'));
+  const provider = (process.env.AI_PROVIDER || (process.env.GEMINI_API_KEY ? 'gemini' : 'offline')) as AiProviderName;
   const cfg: Config = {
-    port: Number(process.env.PORT ?? 8787),
+    port: Number(process.env.PORT || 8787),
     dataDir,
     databaseUrl: process.env.DATABASE_URL || undefined,
     masterKey: overrides.masterKey ?? loadMasterKey(dataDir),
     aiProvider: provider,
     anthropicApiKey: process.env.ANTHROPIC_API_KEY,
-    anthropicModel: process.env.ANTHROPIC_MODEL ?? 'claude-opus-5-5',
+    anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5',
     openaiApiKey: process.env.OPENAI_API_KEY,
-    openaiModel: process.env.OPENAI_MODEL ?? '',
-    openaiBaseUrl: process.env.OPENAI_BASE_URL ?? 'https://api.openai.com/v1',
+    openaiModel: process.env.OPENAI_MODEL || '',
+    openaiBaseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
     geminiApiKey: process.env.GEMINI_API_KEY,
-    geminiModel: process.env.GEMINI_MODEL ?? 'gemini-3.8-flash',
-    embeddingsProvider: (process.env.EMBEDDINGS_PROVIDER ?? (process.env.GEMINI_API_KEY ? 'gemini' : 'local-hash')) as Config['embeddingsProvider'],
-    reviewThreshold: Number(process.env.REVIEW_CONFIDENCE_THRESHOLD ?? 0.75),
-    redactBeforeExternalAi: (process.env.REDACT_BEFORE_EXTERNAL_AI ?? 'true') !== 'false',
-    cookieSecure: (process.env.COOKIE_SECURE ?? (process.env.NODE_ENV === 'production' ? 'true' : 'false')) === 'true',
-    maxUploadBytes: Number(process.env.MAX_UPLOAD_MB ?? 25) * 1024 * 1024,
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+    embeddingsProvider: (process.env.EMBEDDINGS_PROVIDER || (process.env.GEMINI_API_KEY ? 'gemini' : 'local-hash')) as Config['embeddingsProvider'],
+    reviewThreshold: Number(process.env.REVIEW_CONFIDENCE_THRESHOLD || 0.75),
+    redactBeforeExternalAi: (process.env.REDACT_BEFORE_EXTERNAL_AI || 'true') !== 'false',
+    cookieSecure: (process.env.COOKIE_SECURE || (process.env.NODE_ENV === 'production' ? 'true' : 'false')) === 'true',
+    maxUploadBytes: Number(process.env.MAX_UPLOAD_MB || 25) * 1024 * 1024,
     corsOrigin: process.env.CORS_ORIGIN,
     webDist: process.env.WEB_DIST,
     ...overrides,
