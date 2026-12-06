@@ -7,7 +7,7 @@ export function buildFilename(template: string, v: { date?: string | null; issue
     date: v.date ?? 'undated',
     issuer: clean(v.issuer) || 'Unknown',
     type: clean(v.type, 30) || 'Document',
-    description: clean(v.description, 50),
+    description: clean(v.description, 50).toLowerCase() === (clean(v.type, 30) || 'Document').toLowerCase() ? '' : clean(v.description, 50),
   };
   const base = template.replace(/\{(date|issuer|type|description)\}/g, (_, k) => parts[k]).replace(/_+$/g, '').replace(/__+/g, '_');
   return `${base || 'document'}.${ext}`;

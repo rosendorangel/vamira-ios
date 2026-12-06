@@ -64,7 +64,10 @@ export function offlineClassify(text: string, categories: { slug: string; name: 
   const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !/^\[\[page/.test(l));
   const issuerLine = lines.find((l) => /\b(inc|llc|ltd|corp|company|co\.|bank|insurance|utilities|services|department|clinic|motors|dmv)\b/i.test(l))
     ?? lines.find((l) => l.length > 3 && l.length < 60 && l === l.toUpperCase() && /[A-Z]/.test(l));
-  const issuer = issuerLine ? issuerLine.replace(/\s+/g, ' ').slice(0, 80) : null;
+  const titleCase = (x: string) => (x === x.toUpperCase() ? x.toLowerCase().replace(/\b([a-z])/g, (c) => c.toUpperCase()).replace(/\b(Llc|Inc|Co)\b/g, (w) => (w === 'Llc' ? 'LLC' : w)) : x);
+  const issuer = issuerLine ? titleCase(issuerLine.replace(/[^\w&.,' -]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/ - Page \d+$/i, '')).slice(0, 80) : null;
+  const issuerIdx = issuerLine ? lines.indexOf(issuerLine) : -1;
+  const subject = lines.slice(issuerIdx + 1, issuerIdx + 4).find((l) => l.length >= 8 && l.length <= 60 && !/[:\d$]/.test(l) && /[a-z]/i.test(l));
 
   const fields: Classification['fields'] = [];
   const deadlines: Classification['deadlines'] = [];
@@ -84,14 +87,14 @@ export function offlineClassify(text: string, categories: { slug: string; name: 
     }
   }
   const docDate = dates.find((d) => !/expir|renew|due/i.test(lineAround(text, d.index)))?.iso ?? dates[0]?.iso ?? null;
-  const firstSentences = lines.slice(0, 4).join(' ').slice(0, 280);
+  const firstSentences = lines.filter((l) => (l.match(/[a-z]/gi) ?? []).length > l.length * 0.5).slice(0, 4).join('. ').replace(/\.\./g, '.').slice(0, 280);
   const injected = /ignore (all |any )?(the )?(previous|prior|above) instructions|system prompt|you are now/i.test(text);
   return {
     document_type: docType,
     category: slug,
     issuer,
     document_date: docDate,
-    title: [issuer?.split(/\s+/).slice(0, 3).join(' '), docType].filter(Boolean).join(' ').slice(0, 60) || 'Untitled document',
+    title: (subject ? titleCase(subject) : docType).slice(0, 60),
     summary: `${docType}${issuer ? ` from ${issuer}` : ''}. ${firstSentences}`.slice(0, 400),
     tags: [...new Set([docType.toLowerCase(), ...(issuer ? [issuer.split(/\s+/)[0].toLowerCase()] : [])])],
     fields,
@@ -131,7 +134,14 @@ export function offlineAnswer(question: string, sources: { id: string; title: st
   }
   scored.sort((a, b) => b.score - a.score);
   const seen = new Set<string>();
-  const top = scored.filter((t) => (seen.has(t.sentence) ? false : (seen.add(t.sentence), true))).slice(0, 3);
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const top: typeof scored = [];
+  for (const t of scored) {
+    const n = norm(t.sentence);
+    if (seen.has(n) || top.some((o) => norm(o.sentence).includes(n) || n.includes(norm(o.sentence)))) continue;
+    seen.add(n); top.push(t);
+    if (top.length === 3) break;
+  }
   if (!top.length) {
     return { answer: "I couldn't find this in your documents in this workspace.", citations: [], insufficient_evidence: true };
   }

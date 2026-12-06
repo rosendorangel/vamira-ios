@@ -38,8 +38,11 @@ export async function answerQuestion(ctx: AppContext, workspaceId: string, quest
   const byId = new Map(sources.map((s) => [s.id, s]));
   const markers = [...out.result.answer.matchAll(/\[(S\d+)\]/g)].map((m) => m[1]);
   const valid = [...new Set([...out.result.citations, ...markers])].filter((id) => byId.has(id));
-  const answerText = out.result.answer.replace(/\[(S\d+)\]/g, (m, id) => (byId.has(id) ? m : ''));
-  const citations: Citation[] = valid.map((id) => { const s = byId.get(id)!; return { id, documentId: s.documentId, title: s.title, page: s.page, snippet: s.text.slice(0, 240) }; });
+  // Renumber the citations the answer actually uses as S1..Sn, in order of first appearance; drop unknown markers.
+  const order = [...new Set([...markers.filter((id) => byId.has(id)), ...valid])];
+  const renum = new Map(order.map((id, i) => [id, `S${i + 1}`]));
+  const answerText = out.result.answer.replace(/\[(S\d+)\]/g, (_m, id) => (renum.has(id) ? `[${renum.get(id)}]` : '')).replace(/[ \t]+\n/g, '\n');
+  const citations: Citation[] = order.map((id) => { const s = byId.get(id)!; return { id: renum.get(id)!, documentId: s.documentId, title: s.title, page: s.page, snippet: s.text.slice(0, 240) }; });
   const insufficient = out.result.insufficient_evidence || citations.length === 0;
   return {
     answer: insufficient && citations.length === 0 ? "I couldn't find support for an answer in this workspace's documents." + (out.result.insufficient_evidence ? '' : '') : answerText,
