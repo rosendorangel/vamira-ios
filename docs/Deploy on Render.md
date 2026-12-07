@@ -19,7 +19,7 @@ The free plans don't fit: free web services can't have a disk, and free Postgres
 ## Steps
 
 1. Sign in at dashboard.render.com and connect GitHub so Render can see `rosendorangel/vamira-ios`.
-2. Choose **New > Blueprint**, pick the repo, and choose the branch (`vamira-docs-mvp` now, or `main` once the PR is merged).
+2. Choose **New > Blueprint**, pick the repo, and choose the `main` branch.
 3. Render asks for `GEMINI_API_KEY`. Paste your key there, or leave it empty to start with the simulated engine. Add it later under the service's **Environment** tab.
 4. Click **Apply**. The first build takes about 5 minutes. When the service shows **Live**, open its `onrender.com` URL and create your account.
 5. **Back up the master key.** Open the `vamira` service, **Environment**, copy `VAMIRA_MASTER_KEY` and store it in your password manager. Without it, stored documents cannot be decrypted.

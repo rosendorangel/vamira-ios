@@ -6,8 +6,8 @@ This is the free way to test Vamira before launch. Everything (documents, databa
 
 1. **Install Docker Desktop** from docker.com/products/docker-desktop (Mac or Windows) and open it once so it finishes starting.
 2. **Get the code.** Either:
-   - Download the ZIP: https://github.com/rosendorangel/vamira-ios/archive/refs/heads/vamira-docs-mvp.zip and unzip it, or
-   - With GitHub Desktop: clone `rosendorangel/vamira-ios` and switch to the `vamira-docs-mvp` branch.
+   - Download the ZIP: https://github.com/rosendorangel/vamira-ios/archive/refs/heads/main.zip and unzip it, or
+   - With GitHub Desktop: clone `rosendorangel/vamira-ios` (the `main` branch).
 3. **Optional, turn on real AI.** In the unzipped folder, create a file named `.env` containing one line:
    ```
    GEMINI_API_KEY=your-key-here
