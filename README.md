@@ -77,7 +77,7 @@ Each workspace also has an "Allow external AI" switch. When it is off, that work
 ## Testing
 
 ```bash
-npm test           # 36 tests: end-to-end flow, workspace isolation, extraction, search, recovery, auth, prompt injection
+npm test           # 38 tests: end-to-end flow, workspace isolation, extraction, search, recovery, auth, prompt injection
 npm run typecheck
 ```
 
@@ -93,7 +93,9 @@ export GEMINI_API_KEY=...                              # optional
 docker compose up --build                              # app on http://localhost:8787
 ```
 
-For a hosted setup, deploy the `Dockerfile` to any container host (Railway, Render, Fly.io and similar), attach a managed Postgres with the `vector` extension, mount a persistent volume at `/data` for document files, and set the variables above as secrets. More detail is in [Roadmap, Costs and Testing](docs/Roadmap,%20Costs%20and%20Testing.md#deployment).
+**Hosted (recommended): Render.** The included [`render.yaml`](render.yaml) Blueprint creates the service, a 5 GB document disk and Postgres with pgvector for about $16 a month. Follow [Deploy on Render](docs/Deploy%20on%20Render.md).
+
+Any other container host works the same way: deploy the `Dockerfile`, attach Postgres with the `vector` extension, mount a persistent volume at `/data`, and set the variables above as secrets.
 
 ## Known limitations
 
@@ -111,6 +113,7 @@ For a hosted setup, deploy the `Dockerfile` to any container host (Railway, Rend
 - [Security and Privacy](docs/Security%20and%20Privacy.md): threat model, controls, prompt-injection defences
 - [Design System](docs/Design%20System.md): tokens, typography, components, accessibility
 - [Roadmap, Costs and Testing](docs/Roadmap,%20Costs%20and%20Testing.md): phases, AI cost estimates, test strategy, deployment
+- [Deploy on Render](docs/Deploy%20on%20Render.md): step-by-step hosting setup and monthly cost
 
 ## Project layout
 

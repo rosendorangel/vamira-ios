@@ -89,4 +89,23 @@ describe('recoverable processing', () => {
     const d = (await api.get(`/api/workspaces/${w.personal}/documents/${id}`)).data;
     expect(d.document.categorySlug).toBe('warranties');
   });
+  it('fails a document whose worker keeps dying instead of crash-looping', async () => {
+    const id = (await api.upload(w.personal, [{ name: 'loop.txt', data: Buffer.from('LOOPING DOCUMENT\nThis file kept crashing the worker.') }])).data.documents[0].id;
+    await env.ctx.db.query(`UPDATE jobs SET status='running', locked_at=now() - interval '1 hour', attempts=max_attempts WHERE document_id=$1`, [id]);
+    const { recoverStale } = await import('../src/jobs/queue.js');
+    expect(await recoverStale(env.ctx.db)).toBe(1);
+    const job = (await env.ctx.db.query<{ status: string }>(`SELECT status FROM jobs WHERE document_id=$1`, [id])).rows[0];
+    expect(job.status).toBe('failed');
+    const d = (await api.get(`/api/workspaces/${w.personal}/documents/${id}`)).data;
+    expect(d.document.status).toBe('failed');
+  });
+
+  it('leaves a job with a fresh heartbeat alone', async () => {
+    const id = (await api.upload(w.personal, [{ name: 'live.txt', data: Buffer.from('LIVE JOB\nStill being processed.') }])).data.documents[0].id;
+    await env.ctx.db.query(`UPDATE jobs SET status='running', locked_at=now(), attempts=1 WHERE document_id=$1`, [id]);
+    const { recoverStale } = await import('../src/jobs/queue.js');
+    expect(await recoverStale(env.ctx.db)).toBe(0);
+    await env.ctx.db.query(`UPDATE jobs SET status='queued', locked_at=NULL WHERE document_id=$1`, [id]);
+    await drain(env.ctx);
+  });
 });

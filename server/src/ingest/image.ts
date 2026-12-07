@@ -1,5 +1,9 @@
 import sharp from 'sharp';
 
+// Keep memory predictable on small instances: no libvips operation cache, one thread per image.
+sharp.cache(false);
+sharp.concurrency(1);
+
 /**
  * Server-side scan enhancement: EXIF auto-rotate, trim uniform borders (auto-crop),
  * flatten shadows/glare with normalisation, light sharpening, and size capping.
