@@ -41,7 +41,7 @@ Gemini 3.8 Flash is the default model. Claude, OpenAI and any OpenAI-compatible 
 | Original preserved, encrypted at rest | **Real** | AES-256-GCM per object, SHA-256 duplicate detection |
 | Scan enhancement (rotate, trim, contrast, sharpen) | **Real** | No automatic perspective correction yet |
 | OCR for images | **Real** | tesseract.js, English, runs locally |
-| Text from PDF, DOCX, XLSX, TXT | **Real** | Scanned PDFs without a text layer are not OCR'd yet |
+| Text from PDF, DOCX, XLSX, TXT, including scanned PDFs | **Real** | Pages without a text layer are rendered and OCR'd locally (first 60 pages) |
 | Classification, fields, dates, naming and filing | **Real with Gemini / Claude / OpenAI**, **Simulated offline** | Live provider paths are implemented but have not yet been run against real keys |
 | Review queue for low confidence or suspicious documents | **Real** | Threshold `REVIEW_CONFIDENCE_THRESHOLD` |
 | Learning from corrections | **Real (simple)** | Issuer-to-category preferences per workspace |
@@ -77,7 +77,7 @@ Each workspace also has an "Allow external AI" switch. When it is off, that work
 ## Testing
 
 ```bash
-npm test           # 38 tests: end-to-end flow, workspace isolation, extraction, search, recovery, auth, prompt injection
+npm test           # 40 tests: end-to-end flow, workspace isolation, extraction, search, recovery, auth, prompt injection
 npm run typecheck
 ```
 
@@ -95,7 +95,6 @@ Any other container host works the same way: deploy the `Dockerfile`, attach Pos
 
 ## Known limitations
 
-- Scanned PDFs without a text layer are stored and viewable but not OCR'd yet.
 - OCR is English only. HEIC photos depend on the platform's image library.
 - No automatic perspective correction for photos taken at an angle.
 - Offline mode uses a rule-based classifier and lexical search. It is useful for development and demos, not as a replacement for a real model.

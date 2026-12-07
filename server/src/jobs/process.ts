@@ -6,6 +6,7 @@ import { enhanceScan } from '../ingest/image.js';
 import { ocrImage } from '../ingest/ocr.js';
 import { extractBornDigital, type PageText } from '../ingest/extract.js';
 import { imagesToPdf } from '../ingest/pdf.js';
+import { ocrScannedPdfPages, MAX_OCR_PAGES } from '../ingest/pdfocr.js';
 import { detectInjection, detectSensitive, redact } from '../ai/safety.js';
 import { validateClassification } from '../ai/validate.js';
 import { offlineProvider, estimateCost, AiRefusalError, type AiProvider } from '../ai/providers.js';
@@ -41,6 +42,7 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   // 1) Text extraction: OCR for images (after enhancement), text layer for born-digital files.
   const pages: PageText[] = [];
   const pageImages: Buffer[] = [];
+  let skippedOcrPages = 0;
   for (const f of files) {
     const data = await storage.get(f.storage_key);
     const kind = detectKind(data, doc.original_filename + (f.mime_type === 'text/plain' ? '.txt' : f.mime_type.includes('word') ? '.docx' : f.mime_type.includes('sheet') ? '.xlsx' : ''));
@@ -53,7 +55,13 @@ export async function processDocument(ctx: AppContext, documentId: string) {
       const o = await ocrImage(enhanced.image);
       pages.push({ page: pages.length + 1, text: o.text, engine: 'tesseract-local', confidence: o.confidence });
     } else {
-      for (const p of await extractBornDigital(kind, data)) pages.push({ ...p, page: pages.length + 1 });
+      let extracted = await extractBornDigital(kind, data);
+      if (kind === 'pdf') {
+        const r = await ocrScannedPdfPages(data, extracted);
+        extracted = r.pages;
+        skippedOcrPages += r.skipped;
+      }
+      for (const p of extracted) pages.push({ ...p, page: pages.length + 1 });
     }
   }
   const fullText = pages.map((p) => `[[page ${p.page}]]\n${p.text}`).join('\n\n');
@@ -63,9 +71,8 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   const injection = detectInjection(fullText);
   const sensitive = detectSensitive(fullText);
   const reasons: string[] = [];
-  if (plainLen < 20) reasons.push(doc.mime_type === 'application/pdf' && !pageImages.length
-    ? 'No text layer found. Scanned-PDF OCR is planned; upload page photos instead.'
-    : 'Very little readable text was found');
+  if (plainLen < 20) reasons.push('Very little readable text was found');
+  if (skippedOcrPages) reasons.push(`Only the first ${MAX_OCR_PAGES} scanned pages were read; ${skippedOcrPages} more were skipped`);
   const lowOcr = pages.filter((p) => p.confidence !== null && p.confidence < 0.6);
   if (lowOcr.length) reasons.push(`Low OCR confidence on page(s) ${lowOcr.map((p) => p.page).join(', ')}`);
   if (injection.length) reasons.push('Document contains text that looks like instructions to an AI. It was treated as data only.');
