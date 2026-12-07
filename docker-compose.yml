@@ -1,16 +1,29 @@
+# Runs Vamira on your own computer: `docker compose up -d --build`, then open http://localhost:8787
+# Optional settings (like GEMINI_API_KEY) go in a .env file next to this one. See "docs/Run on my computer.md".
 services:
   db:
     image: pgvector/pgvector:pg17
+    restart: unless-stopped
     environment: { POSTGRES_USER: vamira, POSTGRES_PASSWORD: vamira, POSTGRES_DB: vamira }
     volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vamira -d vamira"]
+      interval: 3s
+      retries: 20
   app:
     build: .
-    depends_on: [db]
-    ports: ["8787:8787"]
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    # Only reachable from this computer. Use Tailscale (see the guide) to reach it from your phone.
+    ports: ["127.0.0.1:8787:8787"]
     environment:
       DATABASE_URL: postgres://vamira:vamira@db:5432/vamira
-      VAMIRA_MASTER_KEY: ${VAMIRA_MASTER_KEY:?set VAMIRA_MASTER_KEY}
+      # Set VAMIRA_MASTER_KEY in .env to use your own key; otherwise one is generated once and kept in the data volume.
+      VAMIRA_MASTER_KEY: ${VAMIRA_MASTER_KEY:-}
+      VAMIRA_AUTO_MASTER_KEY: "true"
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      COOKIE_SECURE: "false"   # set true behind HTTPS
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      COOKIE_SECURE: "false"
     volumes: [objects:/data]
 volumes: { pgdata: {}, objects: {} }

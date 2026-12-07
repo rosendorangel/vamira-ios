@@ -33,12 +33,15 @@ function loadMasterKey(dataDir: string): Buffer {
     if (key.length !== 32) throw new Error('VAMIRA_MASTER_KEY must be 32 bytes, base64-encoded');
     return key;
   }
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('VAMIRA_MASTER_KEY is required in production');
+  const autoKey = process.env.VAMIRA_AUTO_MASTER_KEY === 'true';
+  if (process.env.NODE_ENV === 'production' && !autoKey) {
+    throw new Error('VAMIRA_MASTER_KEY is required in production (or set VAMIRA_AUTO_MASTER_KEY=true for a self-hosted test install)');
   }
-  // Development convenience: generate and persist a local key (never use in production).
+  // Local / self-hosted convenience: generate a key once and keep it in the data folder.
+  // Hosted deployments should set VAMIRA_MASTER_KEY from a secret store instead.
   fs.mkdirSync(dataDir, { recursive: true });
-  const keyFile = path.join(dataDir, 'dev-master.key');
+  const legacy = path.join(dataDir, 'dev-master.key');
+  const keyFile = fs.existsSync(legacy) ? legacy : path.join(dataDir, 'master.key');
   if (!fs.existsSync(keyFile)) fs.writeFileSync(keyFile, crypto.randomBytes(32).toString('base64'), { mode: 0o600 });
   return Buffer.from(fs.readFileSync(keyFile, 'utf8').trim(), 'base64');
 }

@@ -62,7 +62,7 @@ All variables are listed with comments in [`.env.example`](.env.example). The im
 
 | Variable | Purpose |
 |---|---|
-| `VAMIRA_MASTER_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). **Required in production.** Losing it makes stored documents unreadable. A dev key is generated automatically in `.data/`. |
+| `VAMIRA_MASTER_KEY` | 32 random bytes, base64 (`openssl rand -base64 32`). **Required in production.** Losing it makes stored documents unreadable. Locally, and in `docker compose` (`VAMIRA_AUTO_MASTER_KEY=true`), a key is generated once and kept in the data folder. |
 | `DATABASE_URL` | Postgres 15+ with pgvector. Leave empty for embedded PGlite. |
 | `VAMIRA_DATA_DIR` | Where encrypted document files are stored. |
 | `AI_PROVIDER` | `gemini`, `anthropic`, `openai`, `openai-compatible` or `offline`. Defaults to Gemini when `GEMINI_API_KEY` is set. |
@@ -87,11 +87,7 @@ Tests use only synthetic documents and the offline engine, so they need no keys 
 
 Vamira is one Node service (API, background worker and web app on one origin) plus Postgres with pgvector.
 
-```bash
-export VAMIRA_MASTER_KEY=$(openssl rand -base64 32)   # store it in a secret manager
-export GEMINI_API_KEY=...                              # optional
-docker compose up --build                              # app on http://localhost:8787
-```
+**On your own computer (free, for testing):** install Docker Desktop, then run `docker compose up -d --build` and open http://localhost:8787. An encryption key is generated on first start. Phone access over HTTPS works through Tailscale. Full steps: [Run on my computer](docs/Run%20on%20my%20computer.md).
 
 **Hosted (recommended): Render.** The included [`render.yaml`](render.yaml) Blueprint creates the service, a 5 GB document disk and Postgres with pgvector for about $16 a month. Follow [Deploy on Render](docs/Deploy%20on%20Render.md).
 
@@ -113,6 +109,7 @@ Any other container host works the same way: deploy the `Dockerfile`, attach Pos
 - [Security and Privacy](docs/Security%20and%20Privacy.md): threat model, controls, prompt-injection defences
 - [Design System](docs/Design%20System.md): tokens, typography, components, accessibility
 - [Roadmap, Costs and Testing](docs/Roadmap,%20Costs%20and%20Testing.md): phases, AI cost estimates, test strategy, deployment
+- [Run on my computer](docs/Run%20on%20my%20computer.md): free local setup with Docker Desktop, phone access via Tailscale
 - [Deploy on Render](docs/Deploy%20on%20Render.md): step-by-step hosting setup and monthly cost
 
 ## Project layout
