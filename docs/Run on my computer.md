@@ -50,6 +50,7 @@ Your documents survive stops, restarts and updates. **Never run `docker compose 
 - Documents are encrypted with a key that Vamira creates on first start and keeps in its data volume. To save a copy, run `docker compose exec app cat /data/master.key` and store the output in your password manager.
 - To back up everything (database, encrypted files and the key) into a `backup` folder, run:
   ```
+  mkdir backup
   docker compose exec db pg_dump -U vamira -f /tmp/vamira.sql vamira
   docker compose cp db:/tmp/vamira.sql backup/vamira.sql
   docker compose cp app:/data backup/files
