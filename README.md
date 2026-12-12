@@ -6,6 +6,10 @@ This branch (`vamira-docs-mvp`) is the Phase 1 MVP. The previous Vamira travel-i
 
 ![Home](docs/screenshots/Home.png)
 
+## Website
+
+The marketing site for **vamira.app** lives in [`site/`](site) (plain HTML, CSS and JS, no build step). It deploys to GitHub Pages from `main` through `.github/workflows/pages.yml`. Preview it locally with `cd site && python3 -m http.server`. The design is recorded in [DESIGN.md](DESIGN.md).
+
 ## Quick start (local, no accounts or keys needed)
 
 Requires Node 22+.

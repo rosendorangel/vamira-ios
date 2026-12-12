@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useApp, useTheme } from '../state';
 import { I } from '../icons';
+import { BrandMark } from './ui';
 
 const NAV: [string, string, keyof typeof I][] = [
   ['/', 'Home', 'home'], ['/scan', 'Scan', 'scan'], ['/documents', 'Documents', 'docs'], ['/assistant', 'AI Assistant', 'spark'],
@@ -10,9 +11,12 @@ const NAV: [string, string, keyof typeof I][] = [
 export function WorkspaceSwitch() {
   const { workspaces, ws, setWorkspace } = useApp();
   return (
+    <div className="ws-wrap">
+    <span className={`ws-dot ${ws?.kind === 'business' ? 'business' : ''}`} aria-hidden="true" />
     <select className="select ws-switch" aria-label="Workspace" value={ws?.id ?? ''} onChange={(e) => setWorkspace(e.target.value)}>
       {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}{w.name.toLowerCase() === w.kind ? '' : ` · ${w.kind === 'personal' ? 'Personal' : 'Business'}`}</option>)}
     </select>
+    </div>
   );
 }
 
@@ -23,7 +27,7 @@ export default function Layout() {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand"><div className="brand-mark">V</div>Vamira</div>
+        <div className="brand"><BrandMark />Vamira</div>
         <WorkspaceSwitch />
         {NAV.map(([to, label, icon]) => {
           const Icon = I[icon];
@@ -41,7 +45,7 @@ export default function Layout() {
         </div>
       </aside>
       <main className="main">
-        <div className="mobile-top"><div className="brand" style={{ padding: 0 }}><div className="brand-mark">V</div>Vamira</div><div style={{ width: 190 }}><WorkspaceSwitch /></div></div>
+        <div className="mobile-top"><div className="brand" style={{ padding: 0 }}><BrandMark />Vamira</div><div style={{ width: 190 }}><WorkspaceSwitch /></div></div>
         <Outlet />
       </main>
       <nav className="tabbar" aria-label="Primary">

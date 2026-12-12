@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../state';
+import { BrandMark } from '../components/ui';
 
 export default function Auth() {
   const { refresh, mfaPending } = useApp();
@@ -23,7 +24,7 @@ export default function Auth() {
   return (
     <div className="auth-wrap">
       <form className="auth-card card card-pad" onSubmit={submit} style={{ padding: 28 }}>
-        <div className="brand" style={{ padding: 0 }}><div className="brand-mark">V</div>Vamira</div>
+        <div className="brand" style={{ padding: 0 }}><BrandMark />Vamira</div>
         <h1>{mfaPending ? 'Two-step verification' : mode === 'login' ? 'Welcome back' : 'Create your account'}</h1>
         <p className="muted" style={{ marginTop: 0 }}>
           {mfaPending ? 'Enter the 6-digit code from your authenticator app.' : 'Capture a document. Vamira handles the filing.'}

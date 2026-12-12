@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
+import '@fontsource-variable/bricolage-grotesque/opsz.css';
 import './styles.css';
 import { AppProvider, useApp, useTheme } from './state';
 import Layout from './components/Layout';
