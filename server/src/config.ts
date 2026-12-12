@@ -17,6 +17,8 @@ export interface Config {
   openaiBaseUrl: string;
   geminiApiKey?: string;
   geminiModel: string;
+  geminiFallbackModel: string;
+  geminiThinkingLevel: string;
   embeddingsProvider: 'local-hash' | 'openai' | 'gemini';
   reviewThreshold: number;
   redactBeforeExternalAi: boolean;
@@ -61,7 +63,9 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     openaiModel: process.env.OPENAI_MODEL || '',
     openaiBaseUrl: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1',
     geminiApiKey: process.env.GEMINI_API_KEY,
-    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    geminiFallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash',
+    geminiThinkingLevel: process.env.GEMINI_THINKING_LEVEL || 'low',
     embeddingsProvider: (process.env.EMBEDDINGS_PROVIDER || (process.env.GEMINI_API_KEY ? 'gemini' : 'local-hash')) as Config['embeddingsProvider'],
     reviewThreshold: Number(process.env.REVIEW_CONFIDENCE_THRESHOLD || 0.75),
     redactBeforeExternalAi: (process.env.REDACT_BEFORE_EXTERNAL_AI || 'true') !== 'false',

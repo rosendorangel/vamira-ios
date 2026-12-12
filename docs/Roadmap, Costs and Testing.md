@@ -26,6 +26,8 @@ AI prices are from Google's Gemini API pricing page as read on 2026-12-06 (stand
 | One assistant question | ~4,000 input + ~400 output | ≈ $0.0045 | ≈ $0.009 | ≈ $0.002 |
 | Embeddings (gemini-embedding-2, $0.20/1M) | ~3,000 tokens per document | ≈ $0.0006 | same | same |
 
+**Measured live (2026-12-12, 7 synthetic documents):** Flash-Lite filed all 7 correctly, found all 6 deadlines and flagged the prompt-injection notice for review, at about **$0.0014 per document** and **~2 seconds** each. 3.8 Flash with low thinking got the same results at about $0.002 per document but took 5 to 150 seconds during Google's high-demand periods. So Flash-Lite is now the default, and 3.8 Flash is the automatic fallback when Flash-Lite is overloaded.
+
 **Example:** a household filing 100 documents and asking 200 questions a month costs roughly **$1.50 / month** on 3.8 Flash at today's price (about $2.90 after the January increase, about $0.80 on Flash-Lite). Switch models with `GEMINI_MODEL`; Activity shows actual tokens and estimated cost per call.
 
 **Infrastructure (single user to small team):** a small container host ($5–25/month), managed Postgres with pgvector ($0–25/month on starter tiers), and storage at a few cents per GB. OCR runs on the server CPU, so no OCR fees. A realistic starting budget is **$10–50/month** plus AI usage. These are typical market ranges, not quotes.
