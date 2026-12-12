@@ -19,6 +19,7 @@
     "@napi-rs/canvas": "^1.2.1",
     "@tesseract.js-data/eng": "^1.0.0",
     "exceljs": "^4.4.0",
+    "heic-decode": "^2.1.0",
     "hono": "^4.13.23",
     "mammoth": "^1.13.1",
     "otpauth": "^9.6.0",

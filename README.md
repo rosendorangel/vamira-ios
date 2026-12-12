@@ -95,7 +95,7 @@ Any other container host works the same way: deploy the `Dockerfile`, attach Pos
 
 ## Known limitations
 
-- OCR is English only. HEIC photos depend on the platform's image library.
+- OCR is English only.
 - No automatic perspective correction for photos taken at an angle.
 - Offline mode uses a rule-based classifier and lexical search. It is useful for development and demos, not as a replacement for a real model.
 - The live Gemini, Claude and OpenAI paths have not yet been exercised with real keys.

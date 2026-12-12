@@ -9,7 +9,7 @@
 **Phase 1.5: make it daily-usable (next 2–4 weeks).**
 1. Run with a live Gemini key on synthetic documents and tune prompts and the review threshold against a small labelled set.
 2. Deploy to a hosted environment with managed Postgres and HTTPS.
-3. ~~Scanned-PDF OCR~~ (done). HEIC support verified on the server build.
+3. ~~Scanned-PDF OCR~~ and ~~HEIC photos~~ (done).
 4. Wrap the web app with Capacitor (existing `com.vamira.app` project) for TestFlight.
 
 **Phase 2: intelligent automation.** Native capture with edge detection and perspective correction; reminders (email, push, calendar); entity graph (vehicles, properties, people, projects); near-duplicate detection; email-forward import; Google Drive / OneDrive / Dropbox import; natural-language filing rules with approval; financial dashboards and CSV/Excel export; S3-compatible storage adapter; retention policies; version history.

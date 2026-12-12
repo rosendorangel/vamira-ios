@@ -50,7 +50,7 @@ export async function processDocument(ctx: AppContext, documentId: string) {
     if (isImage(kind)) {
       let enhanced;
       try { enhanced = await enhanceScan(data); }
-      catch { throw new Error(kind === 'heic' ? 'HEIC decoding is not available on this server build. Export the photo as JPEG and upload again.' : 'Image could not be decoded'); }
+      catch { throw new Error(kind === 'heic' ? 'This HEIC photo could not be decoded. Export it as JPEG and upload again.' : 'Image could not be decoded'); }
       pageImages.push(enhanced.image);
       const o = await ocrImage(enhanced.image);
       pages.push({ page: pages.length + 1, text: o.text, engine: 'tesseract-local', confidence: o.confidence });

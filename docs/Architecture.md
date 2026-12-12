@@ -129,7 +129,7 @@ All routes are under `/api`, JSON, cookie session. Mutating requests need the he
 ## 7. Key limitations (Phase 1)
 
 - Scanned PDFs: pages without a text layer are rendered (pdf.js + @napi-rs/canvas) and OCR'd locally, up to 60 pages per document; pages beyond that are flagged for review.
-- HEIC decoding depends on the server's libvips build; if missing, the error asks the user to export JPEG.
+- HEIC (iPhone) photos are decoded with libheif (WASM) because the prebuilt libvips lacks HEVC; originals are kept as uploaded.
 - Edge detection with perspective correction is not automatic yet; auto-rotate, border trim and contrast flattening are.
 - English OCR model only. Additional languages are a configuration change.
 - The local embedder is lexical, not semantic. Set a Gemini key for semantic search.
