@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Vamira</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #f6f3ee; --card: #fffdf9; --text: #1f1d1a; --muted: #6b665e; --accent: #1f5f4f; --border: #e4ded3; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #151412; --card: #1e1c19; --text: #f1ede6; --muted: #a39d93; --accent: #5fae97; --border: #34302b; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
+      font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; padding: env(safe-area-inset-top) 20px env(safe-area-inset-bottom); }
+    main { width: 100%; max-width: 420px; }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+    .brand img { width: 40px; height: 40px; }
+    h1 { font-size: 26px; margin: 0; letter-spacing: -0.01em; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+    label { display: block; font-weight: 600; margin-bottom: 6px; }
+    input { width: 100%; font: inherit; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: inherit; }
+    button { width: 100%; margin-top: 14px; font: inherit; font-weight: 600; padding: 12px; border-radius: 10px; border: 0; background: var(--accent); color: #fff; }
+    button.link { background: transparent; color: var(--accent); margin-top: 8px; }
+    .hint { color: var(--muted); font-size: 14px; margin-top: 10px; }
+    .err { color: #b3261e; font-size: 14px; margin-top: 10px; min-height: 1em; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><img src="icon.svg" alt="" /><h1>Vamira</h1></div>
+    <div class="card" id="connecting" hidden>
+      <div>Opening <b id="target"></b>…</div>
+      <button class="link" id="change">Use a different server</button>
+    </div>
+    <form class="card" id="setup" hidden>
+      <label for="url">Your Vamira address</label>
+      <input id="url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://your-computer.tail1234.ts.net" required />
+      <div class="hint">The https address of your Vamira server, for example your Tailscale address. Vamira keeps your documents on that server, not in this app.</div>
+      <div class="err" id="err"></div>
+      <button type="submit">Connect</button>
+    </form>
+  </main>
+  <script>
+    const KEY = 'vamira.server';
+    const $ = (id) => document.getElementById(id);
+    let timer;
+    function normalise(v) {
+      v = v.trim().replace(/\/+$/, '');
+      if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+      return v;
+    }
+    function go(url) { window.location.replace(url + '/'); }
+    function showSetup(prefill) {
+      clearTimeout(timer);
+      $('connecting').hidden = true; $('setup').hidden = false;
+      if (prefill) $('url').value = prefill;
+    }
+    $('change').addEventListener('click', () => showSetup(localStorage.getItem(KEY)));
+    $('setup').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const url = normalise($('url').value);
+      $('err').textContent = '';
+      if (!/^https:\/\//i.test(url)) { $('err').textContent = 'Use an https address (Tailscale gives you one).'; return; }
+      try {
+        const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+        await fetch(url + '/api/health', { mode: 'no-cors', signal: ctrl.signal }); clearTimeout(t);
+      } catch { $('err').textContent = 'Could not reach that address. Check that your computer is on and Tailscale is connected.'; return; }
+      localStorage.setItem(KEY, url);
+      go(url);
+    });
+    const saved = localStorage.getItem(KEY);
+    if (new URLSearchParams(location.search).has('change')) showSetup(saved);
+    else if (saved) {
+      $('target').textContent = saved.replace(/^https:\/\//, '');
+      $('connecting').hidden = false;
+      timer = setTimeout(() => go(saved), 1200);
+    } else showSetup();
+  </script>
+</body>
+</html>

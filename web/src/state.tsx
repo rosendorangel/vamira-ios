@@ -13,7 +13,12 @@ export const useApp = () => useContext(AppCtx);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [wsId, setWsId] = useState<string | null>(() => localStorage.getItem('vamira.ws'));
+  // A ?ws= link (from a calendar event or a shared link) selects that workspace once.
+  const [wsId, setWsId] = useState<string | null>(() => {
+    const fromUrl = new URLSearchParams(location.search).get('ws');
+    if (fromUrl) localStorage.setItem('vamira.ws', fromUrl);
+    return fromUrl ?? localStorage.getItem('vamira.ws');
+  });
   const [loading, setLoading] = useState(true);
   const [mfaPending, setMfaPending] = useState(false);
   const [toastMsg, setToast] = useState<string | null>(null);

@@ -3,6 +3,39 @@ import { api } from '../api';
 import { useApp } from '../state';
 import { I } from '../icons';
 
+function CalendarFeed() {
+  const { toast } = useApp();
+  const [enabled, setEnabled] = useState(false);
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => { void api.get('/api/calendar/feed').then((r) => setEnabled(r.enabled)); }, []);
+  const create = async () => { const r = await api.post('/api/calendar/feed'); setUrl(r.url); setEnabled(true); };
+  const off = async () => { await api.del('/api/calendar/feed'); setUrl(null); setEnabled(false); toast('Calendar link turned off'); };
+  const webcal = url?.replace(/^https?:/, 'webcal:');
+  const copy = async () => { await navigator.clipboard.writeText(url!); toast('Link copied'); };
+  return (
+    <section className="card card-pad">
+      <h2 className="section-title">Deadlines in your calendar</h2>
+      <div className="muted" style={{ marginBottom: 10 }}>Subscribe once and every expiry, renewal and payment Vamira finds shows up in your calendar, with reminders a week and a day before. Covers all your workspaces.</div>
+      {url ? (
+        <div className="stack">
+          <div className="mono" style={{ padding: 10, background: 'var(--surface-2)', borderRadius: 8, wordBreak: 'break-all', fontSize: 12.5 }}>{url}</div>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <a className="btn primary" href={webcal}>Add to Apple Calendar</a>
+            <button className="btn" onClick={copy}><I.link width={15} />Copy link</button>
+            <button className="btn ghost" onClick={off}>Turn off</button>
+          </div>
+          <div className="faint" style={{ fontSize: 12.5 }}>Keep this link private: anyone with it can see your deadline titles. Your calendar app must be able to reach this server (for example over Tailscale). Shown once; make a new link if you lose it.</div>
+        </div>
+      ) : (
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn primary" onClick={create}>{enabled ? 'Make a new link' : 'Create calendar link'}</button>
+          {enabled && <><span className="faint" style={{ fontSize: 12.5 }}>A link is active. A new one replaces it.</span><button className="btn ghost" onClick={off}>Turn off</button></>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function Settings() {
   const { ws, user, system, refresh, toast } = useApp();
   const [prefs, setPrefs] = useState<any[]>([]);
@@ -51,6 +84,18 @@ export default function Settings() {
             </div>
           )) : <div className="muted">When you correct a category, Vamira remembers it for that sender in this workspace. Those preferences appear here, and you can remove them.</div>}
         </section>
+
+        <CalendarFeed />
+
+        {navigator.userAgent.includes('VamiraApp') && (
+          <section className="card card-pad">
+            <h2 className="section-title">iPhone app</h2>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span className="muted">Connected to <span className="mono">{location.host}</span></span>
+              <a className="btn" href="capacitor://localhost/?change=1">Switch server</a>
+            </div>
+          </section>
+        )}
 
         <section className="card card-pad">
           <h2 className="section-title">Security</h2>

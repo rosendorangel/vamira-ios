@@ -10,8 +10,25 @@ sharp.concurrency(1);
  * True perspective correction from detected quad corners is applied client-side when
  * the user adjusts corners; automatic quad detection is a planned native feature.
  */
+/** iPhone photos (HEIC/HEVC): sharp's prebuilt libvips can't decode HEVC, so decode with libheif (WASM) first. */
+function isHeic(buf: Buffer) {
+  const ftyp = buf.subarray(4, 12).toString('latin1');
+  return ftyp.startsWith('ftyp') && /heic|heix|hevc|heim|heis|mif1|msf1/.test(ftyp) && !/avif/.test(buf.subarray(8, 32).toString('latin1'));
+}
+
+async function openImage(input: Buffer) {
+  if (isHeic(input)) {
+    const { default: decode } = await import('heic-decode');
+    const { width, height, data } = await decode({ buffer: input });
+    // Re-encode losslessly so the rest of the pipeline (trim, resize) sees an ordinary image.
+    const png = await sharp(Buffer.from(data.buffer, data.byteOffset, data.byteLength), { raw: { width, height, channels: 4 } }).png({ compressionLevel: 1 }).toBuffer();
+    return sharp(png);
+  }
+  return sharp(input, { failOn: 'none' }).rotate();
+}
+
 export async function enhanceScan(input: Buffer): Promise<{ image: Buffer; width: number; height: number }> {
-  let img = sharp(input, { failOn: 'none' }).rotate();
+  let img = await openImage(input);
   try {
     const trimmed = await img.clone().trim({ threshold: 30 }).toBuffer({ resolveWithObject: true });
     if (trimmed.info.width > 200 && trimmed.info.height > 200) img = sharp(trimmed.data);

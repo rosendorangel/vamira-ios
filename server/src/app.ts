@@ -7,6 +7,7 @@ import type { AppContext } from './context.js';
 import type { Env } from './routes/helpers.js';
 import { authRoutes, SESSION_COOKIE } from './routes/auth.js';
 import { workspaceRoutes } from './routes/workspace.js';
+import { calendarRoutes } from './routes/calendar.js';
 import { HttpError } from './lib/util.js';
 
 export function buildApp(ctx: AppContext) {
@@ -46,6 +47,7 @@ export function buildApp(ctx: AppContext) {
   });
   app.route('/api/auth', authRoutes());
   app.route('/api/workspaces', workspaceRoutes());
+  app.route('/api/calendar', calendarRoutes());
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status as any);
