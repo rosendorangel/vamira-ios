@@ -12,7 +12,7 @@ This is the free way to test Vamira before launch. Everything (documents, databa
    ```
    GEMINI_API_KEY=your-key-here
    ```
-   Without it, Vamira runs its simulated engine (labelled in the app), which is fine for trying the flow.
+   A key from aistudio.google.com works on Google's free tier with no card. The free tier is fine for testing with sample documents, but Google may use free-tier content to improve its products, so turn on billing (about $1 a month for a household) before you add real personal documents. Without a key, Vamira runs its simulated engine (labelled in the app), which is fine for trying the flow.
 4. **Start it.** Open Terminal (Mac) or PowerShell (Windows) in that folder and run:
    ```
    docker compose up -d --build
@@ -28,7 +28,7 @@ Phone cameras only work on secure (https) pages, so the simplest way is **Tailsc
 
 1. Install Tailscale on your computer and your phone and sign in to both with the same account.
 2. On the computer, run: `tailscale serve --bg 8787`
-3. It prints an address like `https://your-computer.tail1234.ts.net`. Open that on your phone and add it to your home screen.
+3. It prints an address like `https://your-computer.tail1234.ts.net`. Open that in Safari on your iPhone, tap **Share**, then **Add to Home Screen**. Vamira then opens full screen from its own icon, like an app, with camera scanning. This costs nothing and needs no Apple developer account; the TestFlight app in [iPhone app](iPhone%20app.md) is optional and can wait until launch.
 
 Only devices signed in to your Tailscale account can open it. Your computer needs to be on and awake.
 
