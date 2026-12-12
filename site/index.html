@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vamira: every letter, sorted</title>
+<meta name="description" content="Vamira is a document manager that reads what you photograph, names it, files it in the right workspace, finds the date that matters and answers questions with the page it came from.">
+<meta name="theme-color" content="#f5f7f4">
+<meta property="og:title" content="Vamira: every letter, sorted">
+<meta property="og:description" content="Photograph a bill, letter or receipt. Vamira reads it, names it, files it and stamps the date that matters.">
+<meta property="og:image" content="https://vamira.app/img/og.jpg">
+<meta property="og:url" content="https://vamira.app/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/bricolage.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="bar">
+  <a class="bar__brand" href="#top" aria-label="Vamira home">
+    <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#1f5f4f"/><path d="M17 20h7.5L32 40.5 39.5 20H47L35.5 46h-7z" fill="#fff"/></svg>
+    <span>Vamira</span>
+  </a>
+  <nav class="bar__nav" aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#look">The app</a>
+    <a href="#trust">Trust</a>
+    <a href="#questions">Questions</a>
+  </nav>
+  <a class="btn btn--small" href="#start">Get early access</a>
+</header>
+
+<main id="main">
+
+<!-- HERO: the postmark, and a letter being sorted inside it -->
+<section class="hero" id="top">
+  <div class="hero__copy">
+    <h1 class="hero__title">Every letter, sorted.</h1>
+    <p class="hero__lede">Vamira is a document manager. Photograph a bill, letter or receipt and it reads it, names it, files it in the right workspace and stamps the date that matters.</p>
+    <div class="hero__actions">
+      <a class="btn" href="#start">Get early access</a>
+      <a class="link" href="#how">See how it works</a>
+    </div>
+  </div>
+
+  <div class="postmark" id="postmark" data-kind="personal" aria-hidden="true">
+    <svg class="postmark__ring" viewBox="0 0 1000 1000">
+      <defs><path id="ring" d="M500,500 m-470,0 a470,470 0 1,1 940,0 a470,470 0 1,1 -940,0"/></defs>
+      <text><textPath href="#ring" id="ring-text">Filed in Utilities · Personal · Due 20 Dec 2026 · Filed in Utilities · Personal · Due 20 Dec 2026 ·</textPath></text>
+    </svg>
+  </div>
+
+  <div class="sorter" id="sort" data-ui>
+    <p class="sorter__ask" id="sorter-label">Pick a letter to sort</p>
+    <div class="sorter__letters" role="radiogroup" aria-labelledby="sorter-label">
+      <button type="button" role="radio" aria-checked="true" data-doc="bill">Electric bill</button>
+      <button type="button" role="radio" aria-checked="false" data-doc="car">Car registration</button>
+      <button type="button" role="radio" aria-checked="false" data-doc="lease">Office lease</button>
+    </div>
+    <article class="sorter__card" aria-live="polite">
+      <div class="sorter__status"><span class="sorter__state" id="s-state">Read in 2 seconds · Filed</span><span class="conf"><span class="conf__bar"><span id="s-conf" style="width:94%"></span></span><span id="s-conf-n">94%</span></span></div>
+      <h2 class="sorter__title" id="s-title">Utility bill, December</h2>
+      <dl class="sorter__fields" id="s-fields">
+        <div><dt>From</dt><dd>Cascade Electric Utilities</dd><span class="prov prov--read">Read, page 1</span></div>
+        <div><dt>Amount due</dt><dd>$96.18</dd><span class="prov prov--read">Read, page 1</span></div>
+        <div><dt>Due</dt><dd>20 Dec 2026</dd><span class="prov prov--read">Read, page 1</span></div>
+        <div><dt>Account</dt><dd>4471-2208</dd><span class="prov prov--read">Read, page 1</span></div>
+      </dl>
+      <p class="sorter__file" id="s-file">2026-12-01_Cascade-Electric-Utilities_Utility-bill.pdf</p>
+      <p class="sorter__dest"><span class="dot dot--personal" id="s-dot"></span><span id="s-dest">Filed in Utilities, Personal workspace</span></p>
+      <div class="stamp" id="s-stamp"><span class="stamp__m" id="s-stamp-m">Dec</span><span class="stamp__d" id="s-stamp-d">20</span></div>
+    </article>
+  </div>
+</section>
+
+<!-- SHOWCASE: it shows its work -->
+<section class="show" id="work">
+  <figure class="show__plate">
+    <img src="img/detail-square.jpg" width="900" height="900" alt="A homeowners insurance declarations page in Vamira: summary, details, and three values marked as extracted from pages 1 and 2." loading="lazy">
+    <span class="show__ring" aria-hidden="true"></span>
+  </figure>
+  <div class="show__text">
+    <div class="show__tabs" role="tablist" aria-label="How Vamira labels what it knows">
+      <button role="tab" aria-selected="true" aria-controls="tab-read" id="t-read">Read</button>
+      <button role="tab" aria-selected="false" aria-controls="tab-guess" id="t-guess">Guessed</button>
+      <button role="tab" aria-selected="false" aria-controls="tab-yours" id="t-yours">Yours</button>
+    </div>
+    <div>
+      <h2 class="show__title">It shows its work.</h2>
+      <div class="show__panels">
+        <p role="tabpanel" id="tab-read" aria-labelledby="t-read">A value marked read was found word for word in your document, and Vamira tells you on which page. The policy number above came from page 1, the expiry date from page 2.</p>
+        <p role="tabpanel" id="tab-guess" aria-labelledby="t-guess" hidden>When Vamira works something out rather than reading it, like a notice date counted back from the end of a lease, it says so and asks you to check. Dates it cannot find in the text are never kept.</p>
+        <p role="tabpanel" id="tab-yours" aria-labelledby="t-yours" hidden>Fix a category once and Vamira remembers it for that sender in that workspace. Your edits are marked as yours and kept in the document's history.</p>
+      </div>
+    </div>
+    <div class="show__cells">
+      <a class="cell cell--ink" href="#trust">How it checks itself</a>
+      <a class="cell" href="#start">Get early access</a>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES: one statement with the product in it -->
+<section class="say" aria-labelledby="say-h">
+  <h2 class="sr-only" id="say-h">What it does</h2>
+  <p class="say__text">
+    Ask when the car registration runs out <span class="slot slot--ask" data-ui aria-hidden="true">When does…</span> and the answer comes with its page <span class="slot slot--cite" data-ui aria-hidden="true"><b>1</b>p.2</span>. Unsure documents wait for you <span class="slot slot--review" data-ui aria-hidden="true">Review</span>. Home and business <span class="slot slot--ws" aria-hidden="true"><i></i><i></i></span> never share a drawer.
+  </p>
+  <div class="say__more">
+    <p>Search by meaning, not file name. “The fridge receipt” finds the appliance store invoice.</p>
+  </div>
+</section>
+
+<!-- HOW IT WORKS: the stages as one bar, sized by how long each really takes -->
+<section class="how" id="how">
+  <div class="how__head">
+    <h2 class="how__title">Seconds of work, months of watching.</h2>
+    <p>Most of the job happens after filing. Vamira keeps an eye on renewals, expiries and payment dates so you don't have to.</p>
+  </div>
+  <ol class="how__bar" data-ui>
+    <li class="seg seg--a"><span class="seg__time">Ten seconds</span><span class="seg__what">First, you photograph it. Several pages become one document.</span></li>
+    <li class="seg seg--b"><span class="seg__time">A minute</span><span class="seg__what">Then Vamira reads, names and files it.</span></li>
+    <li class="seg seg--c"><span class="seg__time">Until it's due</span><span class="seg__what">After that it watches the dates and puts them in your calendar.</span></li>
+  </ol>
+</section>
+
+<!-- THE APP: index with preview, real screens -->
+<section class="look" id="look">
+  <h2 class="look__title">Have a look around.</h2>
+  <ul class="index">
+    <li><a class="index__row" href="img/home.jpg" data-preview="img/home.jpg"><span class="index__name">Home</span><span class="index__note">What needs you, what's due</span><img class="index__thumb" src="img/home.jpg" width="1600" height="1000" alt="Vamira home: an ask bar, counts of filed and waiting documents, a review list and deadline postmarks." loading="lazy"></a></li>
+    <li><a class="index__row" href="img/documents.jpg" data-preview="img/documents.jpg"><span class="index__name">Library</span><span class="index__note">Every document, named the same way</span><img class="index__thumb" src="img/documents.jpg" width="1600" height="611" alt="The document library with search, filters and five filed documents." loading="lazy"></a></li>
+    <li><a class="index__row" href="img/detail.jpg" data-preview="img/detail.jpg"><span class="index__name">One document</span><span class="index__note">The original beside what was read</span><img class="index__thumb" src="img/detail.jpg" width="1600" height="1000" alt="A scanned insurance declarations page beside its summary, details and extracted values." loading="lazy"></a></li>
+    <li><a class="index__row" href="img/assistant.jpg" data-preview="img/assistant.jpg"><span class="index__name">Ask</span><span class="index__note">Answers with numbered sources</span><img class="index__thumb" src="img/assistant.jpg" width="1600" height="1000" alt="The assistant answering when a homeowners policy expires, citing page 2 of the policy." loading="lazy"></a></li>
+    <li><a class="index__row" href="img/tasks.jpg" data-preview="img/tasks.jpg"><span class="index__name">Deadlines</span><span class="index__note">Found in the paperwork itself</span><img class="index__thumb" src="img/tasks.jpg" width="1600" height="1000" alt="Tasks and reminders detected from documents, each with its due date." loading="lazy"></a></li>
+    <li><a class="index__row" href="img/phone.jpg" data-preview="img/phone.jpg"><span class="index__name">On your phone</span><span class="index__note">Scan from the camera button</span><img class="index__thumb index__thumb--tall" src="img/phone.jpg" width="780" height="1688" alt="Vamira on an iPhone with a round camera button in the tab bar." loading="lazy"></a></li>
+  </ul>
+  <div class="index__frame" aria-hidden="true"><img src="img/home.jpg" alt="" width="1600" height="1000"></div>
+</section>
+
+<!-- PROOF: principles, each backed by a test in the code -->
+<section class="trust" id="trust">
+  <div class="tiles">
+    <div class="tile tile--head"><h2>Built to be checked.</h2><p>Each of these is covered by an automated test in Vamira's code.</p></div>
+    <div class="tile"><h3>Never invents a value</h3><p>Anything it claims to have read is matched against the text.</p></div>
+    <div class="tile"><h3>Unsure means review</h3><p>Low confidence or a bad scan waits for you.</p></div>
+    <div class="tile"><h3>Every answer cites a page</h3><p>No supporting passage, no answer. It says so.</p></div>
+    <div class="tile"><h3>Home and business never mix</h3><p>Each workspace is sealed off, search included.</p></div>
+    <div class="tile"><h3>Originals kept exactly</h3><p>Byte for byte, encrypted, and yours to export.</p></div>
+    <div class="tile"><h3>Documents can't give orders</h3><p>Text that tries to instruct the AI is flagged and ignored.</p></div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq" id="questions">
+  <h2 class="faq__title">Questions, answered.</h2>
+  <div class="faq__list">
+    <details name="faq" open><summary>Where are my documents kept?</summary><p>On the computer or server that runs Vamira, encrypted with AES-256. The original file is kept exactly as you gave it, alongside a cleaned-up PDF and the text Vamira read.</p></details>
+    <details name="faq"><summary>Which AI reads them?</summary><p>Google Gemini by default. Claude, OpenAI or a model on your own machine can be used instead, and you can switch outside AI off for any workspace. Account numbers and similar details are masked before anything leaves.</p></details>
+    <details name="faq"><summary>What happens when it isn't sure?</summary><p>The document goes to “Needs your review” with the reasons listed, for example a blurry first page. Nothing is filed until you say it looks right.</p></details>
+    <details name="faq"><summary>What can I add?</summary><p>Photos from your camera, including iPhone HEIC pictures, PDFs (scanned ones too), Word and Excel files, and plain text. Several photos can become one document.</p></details>
+    <details name="faq"><summary>Does it work on my iPhone?</summary><p>Yes, through Safari: open Vamira and choose Add to Home Screen. A native iPhone app is being prepared.</p></details>
+    <details name="faq"><summary>How do reminders work?</summary><p>Vamira finds due dates, renewals and expiries in your documents and publishes them as a private calendar feed, with reminders a week and a day before.</p></details>
+    <details name="faq"><summary>Can I take everything with me?</summary><p>Yes. Export a whole workspace, originals and details, whenever you like.</p></details>
+    <details name="faq"><summary>What will it cost?</summary><p>Pricing hasn't been set. Vamira is in early testing, and we'll say plainly before anything costs money.</p></details>
+  </div>
+</section>
+
+<!-- CTA: the first step, already open -->
+<section class="start" id="start">
+  <div class="start__words">
+    <h2 class="start__title">Start with one drawer.</h2>
+    <p>Name your first workspace and we'll write to you when your early access is ready.</p>
+  </div>
+  <form class="dialog" id="start-form" data-ui action="mailto:hello@vamira.app" method="get" enctype="text/plain">
+    <h3 class="dialog__title">Name your workspace</h3>
+    <label class="dialog__label" for="ws-name">Workspace name</label>
+    <input class="dialog__input" id="ws-name" name="ws" value="Household" autocomplete="off" maxlength="40">
+    <fieldset class="seg-choice">
+      <legend class="dialog__label">It's for</legend>
+      <label><input type="radio" name="kind" value="Personal" checked><span><i class="dot dot--personal"></i>Personal</span></label>
+      <label><input type="radio" name="kind" value="Business"><span><i class="dot dot--business"></i>Business</span></label>
+    </fieldset>
+    <button class="btn btn--block" type="submit">Request early access</button>
+    <p class="dialog__note">Opens an email to hello@vamira.app with your choices filled in.</p>
+  </form>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot__mark" aria-hidden="true">
+    <span>V</span><span>a</span><span>m</span><span>i</span><span>r</span><span>a</span>
+  </div>
+  <div class="foot__cols">
+    <nav aria-label="Footer"><a href="#how">How it works</a><a href="#look">The app</a><a href="#trust">Trust</a><a href="#questions">Questions</a></nav>
+    <p>Vamira reads, names and files your documents, and answers from them with the page as proof.</p>
+    <p><a href="mailto:hello@vamira.app">hello@vamira.app</a></p>
+  </div>
+  <div class="foot__last"><span>© 2026 Vamira. Screens shown use made-up sample documents.</span><a class="btn btn--small" href="#start">Get early access</a></div>
+</footer>
+
+<script src="main.js" defer></script>
+</body>
+</html>

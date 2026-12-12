@@ -62,3 +62,13 @@ export function DateChip({ date }: { date: string }) {
   const d = new Date(date + 'T00:00:00');
   return <div className="date-chip"><div className="m">{d.toLocaleString(undefined, { month: 'short' })}</div><div className="d num">{d.getDate()}</div></div>;
 }
+
+/** The Vamira mark: a postmark-round evergreen stamp with the V knocked out. */
+export function BrandMark({ size = 26 }: { size?: number }) {
+  return (
+    <svg className="brand-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="32" fill="#1f5f4f" />
+      <path d="M17 20h7.5L32 40.5 39.5 20H47L35.5 46h-7z" fill="#fff" />
+    </svg>
+  );
+}
