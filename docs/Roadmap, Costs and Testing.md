@@ -42,7 +42,7 @@ AI prices are from Google's Gemini API pricing page as read on 2026-12-06 (stand
 | Auth | Sign-up workspaces, weak passwords, CSRF, hashed secrets, TOTP enforcement, lockout | `server/test/auth.test.ts` |
 | Browser | Real headless Chrome: register → scan two pages → processed and filed → correct category → ask about the document → citation | run manually during this build; automate with Playwright in CI next |
 
-Run: `npm test` (40 tests, about 25 seconds, no network or API keys needed). All test documents are synthetic.
+Run: `npm test` (45 tests, about 25 seconds, no network or API keys needed). All test documents are synthetic.
 
 **Next:** a labelled evaluation set (50–100 synthetic documents) that measures category accuracy, field precision and citation correctness per model, run before changing prompts or models.
 

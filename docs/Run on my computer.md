@@ -32,6 +32,8 @@ Phone cameras only work on secure (https) pages, so the simplest way is **Tailsc
 
 Only devices signed in to your Tailscale account can open it. Your computer needs to be on and awake.
 
+**Deadline reminders on your phone:** open Vamira through the Tailscale address, go to **Settings > Deadlines in your calendar**, tap **Create calendar link**, then **Add to Apple Calendar**. Expiries and renewals then appear in your calendar with reminders.
+
 ## Everyday commands
 
 Run these in the Vamira folder:

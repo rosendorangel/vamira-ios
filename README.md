@@ -47,12 +47,13 @@ Gemini 3.8 Flash is the default model. Claude, OpenAI and any OpenAI-compatible 
 | Learning from corrections | **Real (simple)** | Issuer-to-category preferences per workspace |
 | Hybrid search (keywords + meaning) | **Real** | Postgres full text + pgvector. The offline embedder is lexical only |
 | Ask questions with citations | **Real with an AI provider**, **Simulated offline** | Answers abstain when the documents don't support them |
-| Deadlines and expiry detection | **Real** | Shown on Home and Tasks; no notifications yet |
+| Deadlines and expiry detection | **Real** | Shown on Home and Tasks |
+| Deadline reminders in your calendar | **Real** | Private iCalendar feed (Settings), reminders 7 days and 1 day before |
 | Recoverable processing (retries, crash recovery, reprocess) | **Real** | Postgres job queue |
 | Prompt-injection defences and sensitive-data redaction | **Real** | See [Security and Privacy](docs/Security%20and%20Privacy.md) |
 | Export a workspace, trash and restore | **Real** | |
 | Financial insights and dashboards | **Planned (Phase 2)** | Placeholder page |
-| Reminders by email or push, calendar sync | **Planned (Phase 2)** | |
+| Reminders by email or push | **Planned (Phase 2)** | Calendar reminders already work |
 | Email-in, Drive/Dropbox import, sharing links | **Planned (Phase 2–3)** | |
 | Native iOS app | **Planned** | The web app is mobile-first and can be wrapped with Capacitor (bundle id `com.vamira.app`) |
 
@@ -77,7 +78,7 @@ Each workspace also has an "Allow external AI" switch. When it is off, that work
 ## Testing
 
 ```bash
-npm test           # 40 tests: end-to-end flow, workspace isolation, extraction, search, recovery, auth, prompt injection
+npm test           # 45 tests: end-to-end flow, workspace isolation, extraction, search, recovery, auth, prompt injection
 npm run typecheck
 ```
 
