@@ -43,8 +43,15 @@ describe('grounding validation', () => {
 describe('naming', () => {
   it('follows YYYY-MM-DD_Organization_DocumentType_Description and strips unsafe characters', () => {
     expect(buildFilename('{date}_{issuer}_{type}_{description}', { date: '2026-03-15', issuer: 'Acme Insurance, Inc.', type: 'Insurance policy', description: 'Home / policy <2026>' }, 'pdf'))
-      .toBe('2026-03-15_Acme-Insurance-Inc_Insurance-policy_Home-policy-2026.pdf');
+      .toBe('2026-03-15_Acme-Insurance-Inc_Insurance-policy_Home-2026.pdf');
     expect(buildFilename('{date}_{issuer}', { issuer: null }, 'txt')).toBe('undated_Unknown.txt');
+  });
+  it('tidies shouty issuers, avoids repeats and never cuts mid-word', () => {
+    expect(buildFilename('{date}_{issuer}_{type}_{description}', { date: '2026-11-02', issuer: 'NORTHWIND CLOUD SERVICES LLC', type: 'Invoice', description: 'Invoice from Northwind Cloud Services LLC' }, 'txt'))
+      .toBe('2026-11-02_Northwind-Cloud-Services-LLC_Invoice.txt');
+    expect(buildFilename('{issuer}', { issuer: 'STATE DEPARTMENT OF MOTOR VEHICLES' }, 'jpg')).toBe('State-Department-of-Motor-Vehicles.jpg');
+    expect(buildFilename('{type}_{description}', { type: 'Homeowners insurance policy declarations page', description: 'Coastline refrigerator receipt' }, 'pdf'))
+      .toBe('Homeowners-insurance-policy_Coastline-refrigerator-receipt.pdf');
   });
 });
 

@@ -139,9 +139,9 @@ export async function processDocument(ctx: AppContext, documentId: string) {
          review_reasons=$11, flags=$12, ai_provider=$13, ai_model=$14, page_count=$15, last_error=NULL, updated_at=now() WHERE id=$1`,
       [documentId, needsReview ? 'needs_review' : 'filed', c.title, filename, category?.id ?? null, c.document_type, c.issuer, isoDate(c.document_date), c.summary, c.confidence,
         JSON.stringify([...new Set(reasons)]), JSON.stringify({ injection_suspected: flagged, sensitive, redacted_for_ai: provider.external && ctx.cfg.redactBeforeExternalAi }),
-        provider.name, provider.model, Math.max(pages.length, 1)]);
+        provider.name, raw.usage.model ?? provider.model, Math.max(pages.length, 1)]);
     await t.query('INSERT INTO classification_history (id,document_id,actor,changes) VALUES ($1,$2,$3,$4)',
-      [uuid(), documentId, 'ai', JSON.stringify({ provider: provider.name, model: provider.model, category: c.category, document_type: c.document_type, confidence: c.confidence, filename })]);
+      [uuid(), documentId, 'ai', JSON.stringify({ provider: provider.name, model: raw.usage.model ?? provider.model, category: c.category, document_type: c.document_type, confidence: c.confidence, filename })]);
   });
   for (const o of oldDerivatives) await storage.delete(o.storage_key);
 }

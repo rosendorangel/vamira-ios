@@ -48,7 +48,7 @@ describe('capture → OCR → classify → file → search → cited answer → 
     const policy = d.fields.find((f: any) => f.key === 'policy_number');
     expect(policy).toMatchObject({ value: 'HL-HO-558201', source: 'extracted', page_no: 1 });
     expect(d.deadlines.some((x: any) => x.due_date === '2027-04-01' && x.kind === 'expiration')).toBe(true);
-    expect(d.document.filename).toMatch(/^2026-04-01_Harborlight-Mutual-Insurance-Company_Insurance-policy_Homeowners-Insurance-Policy-Declarations-Page\.pdf$/);
+    expect(d.document.filename).toMatch(/^2026-04-01_Harborlight-Mutual-Insurance-Company_Insurance-policy_Homeowners-Declarations-Page\.pdf$/);
     expect(d.history[0].actor).toBe('ai');
   });
 

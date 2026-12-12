@@ -5,7 +5,7 @@ import { ClassificationSchema, AnswerSchema, classificationJsonSchema, answerJso
 import { CLASSIFY_SYSTEM, ANSWER_SYSTEM, classifyUser, answerUser } from './prompts.js';
 import { offlineClassify, offlineAnswer } from './offline.js';
 
-export interface Usage { inputTokens: number; outputTokens: number; latencyMs: number }
+export interface Usage { inputTokens: number; outputTokens: number; latencyMs: number; /** Model that actually answered, when a fallback was used. */ model?: string }
 export interface ClassifyInput { text: string; categories: { slug: string; name: string }[]; hints: string[]; preferredCategory?: string }
 export interface AnswerInput { question: string; sources: { id: string; title: string; page: number; text: string }[]; history: { role: string; content: string }[] }
 
@@ -21,6 +21,7 @@ export class AiRefusalError extends Error {}
 
 /** USD per 1M tokens [input, output]. Used only for cost tracking; update as vendor prices change. */
 const PRICES: Record<string, [number, number]> = {
+  // gemini-3.8-flash: intro price through 2026-12-31; Google lists $1.50 / $7.50 from 2027-01-01.
   'gemini-3.8-flash': [0.75, 3.75], 'gemini-3.6-flash': [0.75, 3.75], 'gemini-3.5-flash-lite': [0.3, 2.5],
   'gemini-3.1-flash-lite': [0.25, 1.5], 'gemini-2.5-flash': [0.3, 2.5], 'gemini-2.5-flash-lite': [0.1, 0.4],
   'claude-opus-5-5': [4, 20], 'claude-sonnet-5-5': [2, 10], 'claude-haiku-5-5': [0.1, 0.5],
@@ -41,32 +42,59 @@ export const offlineProvider: AiProvider = {
   async answer(i) { return { result: offlineAnswer(i.question, i.sources), usage: { inputTokens: 0, outputTokens: 0, latencyMs: 0 } }; },
 };
 
-function geminiProvider(cfg: Config): AiProvider {
-  const model = cfg.geminiModel;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** HTTP statuses worth retrying: rate limits and "model overloaded" spikes. */
+const RETRYABLE = new Set([429, 500, 502, 503, 504]);
+
+function geminiProvider(cfg: Config, fetchImpl: typeof fetch = fetch, retryDelaysMs = [2000, 6000]): AiProvider {
+  const primary = cfg.geminiModel;
+  const models = [...new Set([primary, cfg.geminiFallbackModel].filter(Boolean))];
+  async function post(model: string, body: unknown) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    const headers = { 'content-type': 'application/json', 'x-goog-api-key': cfg.geminiApiKey! };
+    return fetchImpl(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(90_000) });
+  }
+  async function attempt(model: string, system: string, user: string, schema: Record<string, unknown>) {
+    const base = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }] };
+    // Low thinking keeps classification fast and cheap; thinking tokens bill at the output rate.
+    const thinking = cfg.geminiThinkingLevel && cfg.geminiThinkingLevel !== 'default' ? { thinkingConfig: { thinkingLevel: cfg.geminiThinkingLevel } } : {};
+    // Current structured-output shape first; fall back to the legacy responseMimeType/responseJsonSchema shape.
+    let res = await post(model, { ...base, generationConfig: { ...thinking, responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } } } });
+    if (res.status === 400) res = await post(model, { ...base, generationConfig: { ...thinking, responseMimeType: 'application/json', responseJsonSchema: schema } });
+    if (res.status === 400 && thinking.thinkingConfig) res = await post(model, { ...base, generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } });
+    return res;
+  }
   async function call(system: string, user: string, schema: Record<string, unknown>) {
     const t0 = Date.now();
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-    const base = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }] };
-    const headers = { 'content-type': 'application/json', 'x-goog-api-key': cfg.geminiApiKey! };
-    // Current structured-output shape first; fall back to the legacy responseMimeType/responseJsonSchema shape.
-    let res = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ ...base, generationConfig: { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } } } }) });
-    if (res.status === 400) {
-      res = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ ...base, generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema } }) });
+    let lastErr = '';
+    for (const model of models) {
+      for (let i = 0; i <= retryDelaysMs.length; i++) {
+        let res: Response;
+        try { res = await attempt(model, system, user, schema); }
+        catch (e) { lastErr = `${model}: ${(e as Error).message}`; if (i < retryDelaysMs.length) { await sleep(retryDelaysMs[i]); continue; } break; }
+        if (res.ok) {
+          const j: any = await res.json();
+          const cand = j.candidates?.[0];
+          if (!cand || cand.finishReason === 'SAFETY' || j.promptFeedback?.blockReason) throw new AiRefusalError('Gemini declined to process this document');
+          const text = (cand.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('');
+          const um = j.usageMetadata ?? {};
+          return { text, model, usage: { inputTokens: um.promptTokenCount ?? 0, outputTokens: (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0), latencyMs: Date.now() - t0 } };
+        }
+        lastErr = `${model}: ${res.status} ${(await res.text()).slice(0, 300)}`;
+        if (!RETRYABLE.has(res.status)) throw new Error(`Gemini request failed: ${lastErr}`);
+        if (i < retryDelaysMs.length) await sleep(retryDelaysMs[i]);
+      }
+      if (model !== models[models.length - 1]) console.warn(`[vamira] ${model} unavailable, trying ${models[models.indexOf(model) + 1]}`);
     }
-    if (!res.ok) throw new Error(`Gemini request failed: ${res.status} ${(await res.text()).slice(0, 300)}`);
-    const j: any = await res.json();
-    const cand = j.candidates?.[0];
-    if (!cand || cand.finishReason === 'SAFETY' || j.promptFeedback?.blockReason) throw new AiRefusalError('Gemini declined to process this document');
-    const text = (cand.content?.parts ?? []).map((p: any) => p.text ?? '').join('');
-    const um = j.usageMetadata ?? {};
-    return { text, usage: { inputTokens: um.promptTokenCount ?? 0, outputTokens: (um.candidatesTokenCount ?? 0) + (um.thoughtsTokenCount ?? 0), latencyMs: Date.now() - t0 } };
+    throw new Error(`Gemini request failed: ${lastErr}`);
   }
   return {
-    name: 'gemini', model, external: true,
-    async classify(i) { const r = await call(CLASSIFY_SYSTEM, classifyUser(i.text, i.categories, i.hints), classificationJsonSchema); return { result: parseJson(ClassificationSchema, r.text), usage: r.usage }; },
-    async answer(i) { const r = await call(ANSWER_SYSTEM, answerUser(i.question, i.sources, i.history), answerJsonSchema); return { result: parseJson(AnswerSchema, r.text), usage: r.usage }; },
+    name: 'gemini', model: primary, external: true,
+    async classify(i) { const r = await call(CLASSIFY_SYSTEM, classifyUser(i.text, i.categories, i.hints), classificationJsonSchema); return { result: parseJson(ClassificationSchema, r.text), usage: { ...r.usage, model: r.model } }; },
+    async answer(i) { const r = await call(ANSWER_SYSTEM, answerUser(i.question, i.sources, i.history), answerJsonSchema); return { result: parseJson(AnswerSchema, r.text), usage: { ...r.usage, model: r.model } }; },
   };
 }
+export { geminiProvider as _geminiProviderForTests };
 
 function anthropicProvider(cfg: Config): AiProvider {
   const client = new Anthropic({ apiKey: cfg.anthropicApiKey });

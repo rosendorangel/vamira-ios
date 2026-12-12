@@ -67,7 +67,9 @@ All variables are listed with comments in [`.env.example`](.env.example). The im
 | `DATABASE_URL` | Postgres 15+ with pgvector. Leave empty for embedded PGlite. |
 | `VAMIRA_DATA_DIR` | Where encrypted document files are stored. |
 | `AI_PROVIDER` | `gemini`, `anthropic`, `openai`, `openai-compatible` or `offline`. Defaults to Gemini when `GEMINI_API_KEY` is set. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini key and model (default `gemini-3.8-flash`). |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini key and model (default `gemini-3.5-flash-lite`). |
+| `GEMINI_FALLBACK_MODEL` | Used when the main model is overloaded (default `gemini-3.8-flash`). |
+| `GEMINI_THINKING_LEVEL` | `low` (default), `medium`, `high`, or `default` to leave it to Google. |
 | `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `OPENAI_BASE_URL` | Alternative providers. |
 | `EMBEDDINGS_PROVIDER` | `gemini`, `openai` or `local-hash`. |
 | `REDACT_BEFORE_EXTERNAL_AI` | Masks SSNs, card and account numbers before text leaves the server (default `true`). |

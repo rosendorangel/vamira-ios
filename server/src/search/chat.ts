@@ -36,12 +36,26 @@ export async function answerQuestion(ctx: AppContext, workspaceId: string, quest
   await recordUsage(ctx.db, { workspaceId, operation: 'chat', provider: provider.name, model: provider.model, ...out.usage });
 
   const byId = new Map(sources.map((s) => [s.id, s]));
-  const markers = [...out.result.answer.matchAll(/\[(S\d+)\]/g)].map((m) => m[1]);
-  const valid = [...new Set([...out.result.citations, ...markers])].filter((id) => byId.has(id));
+  // Several chunks from the same page are one citation to the reader: point them all at the first.
+  const firstForPage = new Map<string, string>();
+  const canon = (id: string) => {
+    const s = byId.get(id);
+    if (!s) return undefined;
+    const key = `${s.documentId}#${s.page}`;
+    if (!firstForPage.has(key)) firstForPage.set(key, id);
+    return firstForPage.get(key)!;
+  };
+  // Models write [S1] or grouped [S1, S3]; accept both.
+  const GROUP = /\[(S\d+(?:\s*,\s*S\d+)*)\]/g;
+  const markers = [...out.result.answer.matchAll(GROUP)].flatMap((m) => m[1].split(/\s*,\s*/)).map(canon).filter((x): x is string => !!x);
+  const listed = out.result.citations.map(canon).filter((x): x is string => !!x);
   // Renumber the citations the answer actually uses as S1..Sn, in order of first appearance; drop unknown markers.
-  const order = [...new Set([...markers.filter((id) => byId.has(id)), ...valid])];
+  const order = [...new Set([...markers, ...listed])];
   const renum = new Map(order.map((id, i) => [id, `S${i + 1}`]));
-  const answerText = out.result.answer.replace(/\[(S\d+)\]/g, (_m, id) => (renum.has(id) ? `[${renum.get(id)}]` : '')).replace(/[ \t]+\n/g, '\n');
+  const answerText = out.result.answer.replace(GROUP, (_m, group: string) => {
+    const ids = [...new Set(group.split(/\s*,\s*/).map(canon).filter((x): x is string => !!x && renum.has(x)))];
+    return ids.map((id) => `[${renum.get(id)}]`).join('');
+  }).replace(/[ \t]+([.,;:])/g, '$1').replace(/[ \t]+\n/g, '\n');
   const citations: Citation[] = order.map((id) => { const s = byId.get(id)!; return { id: renum.get(id)!, documentId: s.documentId, title: s.title, page: s.page, snippet: s.text.slice(0, 240) }; });
   const insufficient = out.result.insufficient_evidence || citations.length === 0;
   return {

@@ -32,8 +32,8 @@ Answer rules:
 - Distinguish what a document states from your interpretation ("The policy states..." vs "This suggests...").
 - Be concise.`;
 
-export function answerUser(question: string, sources: { id: string; title: string; page: number; text: string }[], history: { role: string; content: string }[]) {
+export function answerUser(question: string, sources: { id: string; title: string; page: number; text: string }[], history: { role: string; content: string }[], today = new Date().toISOString().slice(0, 10)) {
   const hist = history.slice(-6).map((h) => `${h.role === 'user' ? 'User' : 'Assistant'}: ${h.content.slice(0, 600)}`).join('\n');
   const src = sources.map((s) => `<source id="${s.id}" document="${s.title.replace(/"/g, "'")}" page="${s.page}">\n${s.text}\n</source>`).join('\n\n');
-  return `${hist ? `Conversation so far:\n${hist}\n\n` : ''}Sources:\n${src || '(no sources found)'}\n\nQuestion: ${question}`;
+  return `${hist ? `Conversation so far:\n${hist}\n\n` : ''}Today's date: ${today}. Use it for questions about time ("in the next 90 days", "overdue").\n\nSources:\n${src || '(no sources found)'}\n\nQuestion: ${question}`;
 }
