@@ -1,0 +1,15 @@
+{
+  "appId": "com.vamira.app",
+  "appName": "Vamira",
+  "webDir": "www",
+  "server": {
+    "allowNavigation": [
+      "*"
+    ]
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false,
+    "appendUserAgent": "VamiraApp"
+  }
+}

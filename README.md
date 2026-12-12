@@ -55,7 +55,7 @@ Gemini 3.8 Flash is the default model. Claude, OpenAI and any OpenAI-compatible 
 | Financial insights and dashboards | **Planned (Phase 2)** | Placeholder page |
 | Reminders by email or push | **Planned (Phase 2)** | Calendar reminders already work |
 | Email-in, Drive/Dropbox import, sharing links | **Planned (Phase 2–3)** | |
-| Native iOS app | **Planned** | The web app is mobile-first and can be wrapped with Capacitor (bundle id `com.vamira.app`) |
+| iPhone app (TestFlight) | **Ready to build** | Capacitor 9 shell in `ios-app/`, Codemagic workflow in `codemagic.yaml`; see [iPhone app](docs/iPhone%20app.md). Not yet built on a Mac |
 
 ## Environment variables
 
@@ -110,6 +110,7 @@ Any other container host works the same way: deploy the `Dockerfile`, attach Pos
 - [Design System](docs/Design%20System.md): tokens, typography, components, accessibility
 - [Roadmap, Costs and Testing](docs/Roadmap,%20Costs%20and%20Testing.md): phases, AI cost estimates, test strategy, deployment
 - [Run on my computer](docs/Run%20on%20my%20computer.md): free local setup with Docker Desktop, phone access via Tailscale
+- [iPhone app](docs/iPhone%20app.md): TestFlight build with Codemagic
 - [Deploy on Render](docs/Deploy%20on%20Render.md): step-by-step hosting setup and monthly cost
 
 ## Project layout

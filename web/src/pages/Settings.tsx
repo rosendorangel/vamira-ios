@@ -87,6 +87,16 @@ export default function Settings() {
 
         <CalendarFeed />
 
+        {navigator.userAgent.includes('VamiraApp') && (
+          <section className="card card-pad">
+            <h2 className="section-title">iPhone app</h2>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span className="muted">Connected to <span className="mono">{location.host}</span></span>
+              <a className="btn" href="capacitor://localhost/?change=1">Switch server</a>
+            </div>
+          </section>
+        )}
+
         <section className="card card-pad">
           <h2 className="section-title">Security</h2>
           {user!.mfaEnabled ? <div className="row"><I.shield width={16} /><span>Two-step verification is <b>on</b>.</span></div> : mfa ? (
