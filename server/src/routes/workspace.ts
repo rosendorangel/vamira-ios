@@ -10,6 +10,7 @@ import { enqueue } from '../jobs/queue.js';
 import { hybridSearch, groupByDocument } from '../search/service.js';
 import { answerQuestion } from '../search/chat.js';
 import { refreshHeaderChunk } from '../jobs/process.js';
+import { BLUR_THRESHOLD } from '../ingest/image.js';
 import { buildFilename } from '../lib/naming.js';
 
 const docOut = (d: any) => ({
@@ -128,7 +129,7 @@ export function workspaceRoutes() {
     const [d, files, pages, fields, deadlines, history, related, job] = await Promise.all([
       db.query(`${DOC_SELECT} WHERE d.id=$1`, [id]),
       db.query(`SELECT id, kind, page_no, mime_type, size_bytes FROM document_files WHERE document_id=$1 ORDER BY kind, page_no NULLS FIRST`, [id]),
-      db.query(`SELECT page_no, text, ocr_engine, ocr_confidence FROM document_pages WHERE document_id=$1 ORDER BY page_no`, [id]),
+      db.query(`SELECT page_no, text, ocr_engine, ocr_confidence, sharpness, (sharpness IS NOT NULL AND sharpness < ${BLUR_THRESHOLD}) AS blurry FROM document_pages WHERE document_id=$1 ORDER BY page_no`, [id]),
       db.query(`SELECT id, key, value, value_type, page_no, source, evidence FROM document_fields WHERE document_id=$1 ORDER BY source, key`, [id]),
       db.query(`SELECT id, kind, due_date, description, page_no, source, status, uncertainty FROM deadlines WHERE document_id=$1 ORDER BY due_date`, [id]),
       db.query(`SELECT actor, changes, created_at FROM classification_history WHERE document_id=$1 ORDER BY created_at DESC`, [id]),

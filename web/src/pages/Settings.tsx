@@ -4,18 +4,22 @@ import { useApp } from '../state';
 import { I } from '../icons';
 
 function CalendarFeed() {
-  const { toast } = useApp();
+  const { toast, ws } = useApp();
   const [enabled, setEnabled] = useState(false);
+  const [legacy, setLegacy] = useState(false);
   const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => { void api.get('/api/calendar/feed').then((r) => setEnabled(r.enabled)); }, []);
-  const create = async () => { const r = await api.post('/api/calendar/feed'); setUrl(r.url); setEnabled(true); };
-  const off = async () => { await api.del('/api/calendar/feed'); setUrl(null); setEnabled(false); toast('Calendar link turned off'); };
+  const feed = `/api/calendar/feed?workspace=${ws!.id}`;
+  useEffect(() => { setUrl(null); void api.get(feed).then((r) => { setEnabled(r.enabled); setLegacy(r.legacyAllWorkspaces); }); }, [feed]);
+  const create = async () => { const r = await api.post(feed); setUrl(r.url); setEnabled(true); };
+  const off = async () => { await api.del(feed); setUrl(null); setEnabled(false); toast('Calendar link turned off'); };
+  const offLegacy = async () => { await api.del(`${feed}&legacy=1`); setLegacy(false); toast('Old combined calendar link turned off'); };
   const webcal = url?.replace(/^https?:/, 'webcal:');
   const copy = async () => { await navigator.clipboard.writeText(url!); toast('Link copied'); };
   return (
     <section className="card card-pad">
-      <h2 className="section-title">Deadlines in your calendar</h2>
-      <div className="muted" style={{ marginBottom: 10 }}>Subscribe once and every expiry, renewal and payment Vamira finds shows up in your calendar, with reminders a week and a day before. Covers all your workspaces.</div>
+      <h2 className="section-title">{ws!.name} deadlines in your calendar</h2>
+      <div className="muted" style={{ marginBottom: 10 }}>Subscribe once and every confirmed expiry, renewal and payment in <b>{ws!.name}</b> shows up in your calendar, with reminders a week and a day before. Each workspace has its own link, so personal and business dates stay apart. Dates waiting for your confirmation are left out.</div>
+      {legacy && <div className="review-banner" style={{ marginBottom: 10 }}><b>An older link shows every workspace in one calendar.</b> <span className="muted">Turn it off and subscribe to each workspace separately.</span> <button className="btn sm" style={{ marginLeft: 6 }} onClick={offLegacy}>Turn off old link</button></div>}
       {url ? (
         <div className="stack">
           <div className="mono" style={{ padding: 10, background: 'var(--surface-2)', borderRadius: 8, wordBreak: 'break-all', fontSize: 12.5 }}>{url}</div>

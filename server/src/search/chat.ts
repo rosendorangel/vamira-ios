@@ -2,6 +2,7 @@ import type { AppContext } from '../context.js';
 import { hybridSearch } from './service.js';
 import { providerFor, recordUsage } from '../jobs/process.js';
 import { redact } from '../ai/safety.js';
+import { BLUR_THRESHOLD } from '../ingest/image.js';
 import { offlineProvider, AiRefusalError } from '../ai/providers.js';
 
 export interface Citation { id: string; documentId: string; title: string; page: number; snippet: string }
@@ -16,7 +17,10 @@ const DEADLINE_Q = /\b(expir|renew|due|deadline|upcoming|next \d+ days|within)\w
  */
 export async function answerQuestion(ctx: AppContext, workspaceId: string, question: string, opts: { documentId?: string; history?: { role: string; content: string }[] } = {}) {
   const hits = await hybridSearch(ctx, workspaceId, question, { documentId: opts.documentId }, 8);
-  const sources = hits.map((h, i) => ({ id: `S${i + 1}`, documentId: h.documentId, title: h.title ?? 'Untitled', page: h.page, text: h.text }));
+  const blurry = new Set(hits.length ? (await ctx.db.query<{ document_id: string; page_no: number }>(
+    `SELECT document_id, page_no FROM document_pages WHERE document_id = ANY($1::uuid[]) AND sharpness IS NOT NULL AND sharpness < ${BLUR_THRESHOLD}`, [[...new Set(hits.map((h) => h.documentId))]])).rows.map((r) => `${r.document_id}#${r.page_no}`) : []);
+  const sources = hits.map((h, i) => ({ id: `S${i + 1}`, documentId: h.documentId, title: h.title ?? 'Untitled', page: h.page,
+    text: blurry.has(`${h.documentId}#${h.page}`) ? `[LOW-QUALITY PHOTO: numbers on this page may be misread by OCR]\n${h.text}` : h.text }));
 
   // Structured deadline rows are strong evidence for date questions ("what expires in 90 days?").
   if (DEADLINE_Q.test(question)) {

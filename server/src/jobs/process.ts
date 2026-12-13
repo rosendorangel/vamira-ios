@@ -2,7 +2,7 @@ import type { AppContext } from '../context.js';
 import type { Db } from '../db/index.js';
 import { uuid, sha256, isoDate } from '../lib/util.js';
 import { detectKind, isImage } from '../ingest/filetype.js';
-import { enhanceScan } from '../ingest/image.js';
+import { enhanceScan, BLUR_THRESHOLD } from '../ingest/image.js';
 import { ocrImage } from '../ingest/ocr.js';
 import { extractBornDigital, type PageText } from '../ingest/extract.js';
 import { imagesToPdf } from '../ingest/pdf.js';
@@ -53,7 +53,7 @@ export async function processDocument(ctx: AppContext, documentId: string) {
       catch { throw new Error(kind === 'heic' ? 'This HEIC photo could not be decoded. Export it as JPEG and upload again.' : 'Image could not be decoded'); }
       pageImages.push(enhanced.image);
       const o = await ocrImage(enhanced.image);
-      pages.push({ page: pages.length + 1, text: o.text, engine: 'tesseract-local', confidence: o.confidence });
+      pages.push({ page: pages.length + 1, text: o.text, engine: 'tesseract-local', confidence: o.confidence, sharpness: enhanced.sharpness });
     } else {
       let extracted = await extractBornDigital(kind, data);
       if (kind === 'pdf') {
@@ -75,6 +75,9 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   if (skippedOcrPages) reasons.push(`Only the first ${MAX_OCR_PAGES} scanned pages were read; ${skippedOcrPages} more were skipped`);
   const lowOcr = pages.filter((p) => p.confidence !== null && p.confidence < 0.6);
   if (lowOcr.length) reasons.push(`Low OCR confidence on page(s) ${lowOcr.map((p) => p.page).join(', ')}`);
+  // OCR can misread digits on a soft photo without lowering its confidence ($2?.6? read as $27.67 at 94%).
+  const blurryPages = pages.filter((p) => p.sharpness != null && p.sharpness < BLUR_THRESHOLD).map((p) => p.page);
+  if (blurryPages.length) reasons.push(`The photo of page ${blurryPages.join(', ')} looks blurry, so numbers may be misread. Check amounts and dates against the photo, or retake it.`);
   if (injection.length) reasons.push('Document contains text that looks like instructions to an AI. It was treated as data only.');
 
   // 3) Learned preferences (deterministic, no LLM call) and classification.
@@ -101,8 +104,13 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   reasons.push(...vReasons);
   if (c.embedded_instructions_detected && !injection.length) reasons.push('The AI noticed instructions embedded in the document. They were ignored.');
   const flagged = injection.length > 0 || c.embedded_instructions_detected;
+  // A deadline read from a blurry page is unconfirmed even when the text looks clean.
+  for (const [i, d] of c.deadlines.entries()) {
+    const pg = d.page ?? (pages.length === 1 ? 1 : null);
+    if (!deadlineUncertainty[i] && pg && blurryPages.includes(pg)) deadlineUncertainty[i] = `The photo of page ${pg} is blurry, so this date may be misread.`;
+  }
   const unconfirmedDates = deadlineUncertainty.some(Boolean);
-  const needsReview = c.confidence < ctx.cfg.reviewThreshold || flagged || plainLen < 20 || lowOcr.length > 0 || unconfirmedDates;
+  const needsReview = c.confidence < ctx.cfg.reviewThreshold || flagged || plainLen < 20 || lowOcr.length > 0 || unconfirmedDates || blurryPages.length > 0;
   if (c.confidence < ctx.cfg.reviewThreshold) reasons.unshift(`Classification confidence ${Math.round(c.confidence * 100)}% is below the ${Math.round(ctx.cfg.reviewThreshold * 100)}% auto-file threshold`);
   const category = cats.find((x) => x.slug === c.category);
 
@@ -139,7 +147,7 @@ export async function processDocument(ctx: AppContext, documentId: string) {
     await t.query(`DELETE FROM deadlines WHERE document_id=$1 AND source<>'user'`, [documentId]);
     if (!userEdits.has('tags')) await t.query(`DELETE FROM document_tags WHERE document_id=$1`, [documentId]);
     await t.query(`DELETE FROM document_files WHERE document_id=$1 AND kind='derivative_pdf'`, [documentId]);
-    for (const p of pages) await t.query('INSERT INTO document_pages (document_id,page_no,text,ocr_engine,ocr_confidence) VALUES ($1,$2,$3,$4,$5)', [documentId, p.page, p.text, p.engine, p.confidence]);
+    for (const p of pages) await t.query('INSERT INTO document_pages (document_id,page_no,text,ocr_engine,ocr_confidence,sharpness) VALUES ($1,$2,$3,$4,$5,$6)', [documentId, p.page, p.text, p.engine, p.confidence, p.sharpness ?? null]);
     for (const f of c.fields.filter((x) => !userFieldKeys.has(x.key.slice(0, 60)))) await t.query('INSERT INTO document_fields (id,document_id,key,value,value_type,page_no,source,evidence) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
       [uuid(), documentId, f.key.slice(0, 60), f.value.slice(0, 500), f.type, f.page, f.source, f.evidence?.slice(0, 300) ?? null]);
     if (!userEdits.has('tags')) for (const tag of c.tags) await t.query('INSERT INTO document_tags (document_id,tag) VALUES ($1,$2) ON CONFLICT DO NOTHING', [documentId, tag.slice(0, 40)]);

@@ -59,7 +59,7 @@ export default function DocumentDetail() {
           )}
           {doc.flags?.injection_suspected && <div className="danger-banner"><I.shield width={15} style={{ verticalAlign: -3 }} /> <b>Embedded instructions detected.</b> <span className="muted">Text in this document tries to instruct an AI. Vamira treats it as plain content and never acts on it.</span></div>}
 
-          {doc.summary && <section className="card card-pad"><h2 className="section-title">Summary <span className="prov inferred" style={{ marginLeft: 'auto' }}>AI-written</span></h2><div>{doc.summary}</div></section>}
+          {doc.summary && <section className="card card-pad"><h2 className="section-title">Summary <span className="prov inferred" style={{ marginLeft: 'auto' }}>AI-written</span></h2><div>{doc.summary}</div>{(d.pages.some((p: any) => p.blurry) || d.deadlines.some((x: any) => x.status === 'unconfirmed')) && <div className="field-warn" style={{ marginTop: 8 }}><I.alert width={13} aria-hidden="true" /> This summary may repeat a misread number or an unconfirmed date. Trust the checks above and the original.</div>}</section>}
 
           {doc.status !== 'processing' && <DetailsForm d={d} cats={cats} base={base} onSaved={load} />}
 
@@ -68,7 +68,7 @@ export default function DocumentDetail() {
               <h2 className="section-title">Extracted information</h2>
               <div className="kv">
                 {d.fields.map((f: any) => (
-                  <FieldRow key={f.id} f={f} onPage={(p) => nav(`?page=${p}`, { replace: true })} />
+                  <FieldRow key={f.id} f={f} blurry={(f.value_type === 'amount' || f.value_type === 'date') && f.source !== 'user' && d.pages.some((p: any) => p.blurry && (p.page_no === f.page_no || (!f.page_no && d.pages.length === 1)))} onPage={(p) => nav(`?page=${p}`, { replace: true })} />
                 ))}
               </div>
               <div className="faint" style={{ fontSize: 12, marginTop: 10 }}><span className="prov extracted">Extracted</span> read from the document · <span className="prov inferred">Inferred</span> AI interpretation, verify it · <span className="prov user">Edited</span> by you</div>
@@ -110,10 +110,11 @@ export default function DocumentDetail() {
   );
 }
 
-function FieldRow({ f, onPage }: { f: any; onPage: (p: number) => void }) {
+function FieldRow({ f, blurry, onPage }: { f: any; blurry: boolean; onPage: (p: number) => void }) {
   return <>
     <div className="k">{f.key.replace(/_/g, ' ')}</div>
-    <div title={f.evidence ?? ''}>{f.value}{f.page_no ? <button className="cite" style={{ border: 0, marginLeft: 6 }} onClick={() => onPage(f.page_no)} title="Show page">p.{f.page_no}</button> : null}</div>
+    <div title={f.evidence ?? ''}>{f.value}{f.page_no ? <button className="cite" style={{ border: 0, marginLeft: 6 }} onClick={() => onPage(f.page_no)} title="Show page">p.{f.page_no}</button> : null}
+      {blurry && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> Blurry photo, check the image</div>}</div>
     <span className={`prov ${f.source}`}>{f.source === 'user' ? 'edited' : f.source}</span>
   </>;
 }
@@ -146,7 +147,7 @@ function Viewer({ d, base, page }: { d: any; base: string; page: number }) {
         {tab === 'pdf' && derivative && <iframe title="Optimized PDF" src={`${url(derivative)}#page=${page || 1}`} />}
         {tab === 'text' && (d.pages.length ? d.pages.map((p: any) => (
           <div key={p.page_no} ref={(el) => { refs.current[p.page_no] = el; }} className={`text-page ${page === p.page_no ? 'hl' : ''}`}>
-            <div className="faint" style={{ fontFamily: 'var(--font-sans)', marginBottom: 8 }}>Page {p.page_no} · {p.ocr_engine}{p.ocr_confidence != null ? ` · OCR ${Math.round(p.ocr_confidence * 100)}%` : ''}</div>{p.text || '(no text found)'}
+            <div className="faint" style={{ fontFamily: 'var(--font-sans)', marginBottom: 8 }}>Page {p.page_no} · {p.ocr_engine}{p.ocr_confidence != null ? ` · OCR ${Math.round(p.ocr_confidence * 100)}%` : ''}{p.blurry ? ' · blurry photo, numbers may be misread' : ''}</div>{p.text || '(no text found)'}
           </div>)) : <div className="empty">Text appears here once processing finishes.</div>)}
       </div>
     </div>

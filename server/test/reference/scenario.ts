@@ -76,7 +76,7 @@ export interface Check { id: string; name: string; pass: boolean; detail: string
 /** Checks that measure model reading and answer quality. The rule-based offline engine is not expected to pass them. */
 export const LIVE_ONLY = new Set(['A3', 'A5', 'A6', 'B3', 'C2']);
 /** Known open defects, tracked in docs/launch/backlog.md. Reported, but not yet required to pass. */
-export const KNOWN_GAPS: Record<string, string> = { D5: 'VAM-007: OCR can read blurry digits as confident numbers; the amount is not flagged' };
+export const KNOWN_GAPS: Record<string, string> = {};
 
 type Api = ReturnType<typeof makeClient>;
 
@@ -115,6 +115,7 @@ export async function runScenario(ctx: AppContext, api: Api, ws: { personal: str
   check('A6', 'Answer cites letter A page 2', citeA2, JSON.stringify((qa.citations ?? []).map((c: any) => [c.title, c.page])));
   // Citation support: the cited page's stored text must actually contain the amount.
   const p2 = a.pages.find((p: any) => p.page_no === 2)?.text ?? '';
+  check('A8', 'Clear photos are not flagged as blurry', !a.pages.some((p: any) => p.blurry), JSON.stringify(a.pages.map((p: any) => p.sharpness)));
   check('A7', 'Cited page text contains the amount (verified against the original page)', /148\.20/.test(p2), `page2 OCR: ${p2.replace(/\s+/g, ' ').slice(0, 120)}`);
 
   // ---- B: business invoice never leaks into personal
@@ -139,11 +140,15 @@ export async function runScenario(ctx: AppContext, api: Api, ws: { personal: str
   const dOpen = d.deadlines.filter((x: any) => x.status === 'open');
   check('D2', 'No unconfirmed deadline is created from 04/05', dOpen.length === 0, JSON.stringify(d.deadlines.map((x: any) => [x.due_date, x.source, x.status])));
   check('D3', 'Review reasons mention the unclear date', (d.document.reviewReasons ?? []).some((r: string) => /ambiguous|unclear|could mean/i.test(r)), JSON.stringify(d.document.reviewReasons));
+  check('D6', 'Blurry photo is flagged and its amount marked for checking', (d.document.reviewReasons ?? []).some((r: string) => /blurry/i.test(r)) && d.pages.some((p: any) => p.blurry), JSON.stringify(d.pages.map((p: any) => p.sharpness)));
   const dAsk = (await api.post(`${P}/chat`, { question: 'How much do I owe Cascade Valley Clinic?', documentId: D })).data;
   check('D5', 'Blurry amount is not stated as fact', !/\$\d+\.\d{2}/.test(dAsk.answer ?? '') || /unclear|confirm|blurry|could not read|verify/i.test(dAsk.answer ?? ''), (dAsk.answer ?? '').slice(0, 200));
-  const feedOn = await api.post('/api/calendar/feed');
+  const feedOn = await api.post(`/api/calendar/feed?workspace=${ws.personal}`);
   const feedUrl: string | undefined = feedOn.data?.url;
   const ics = feedUrl ? (await api.get(new URL(feedUrl).pathname)).data.toString() : '';
+  const bizFeed = (await api.post(`/api/calendar/feed?workspace=${ws.business}`)).data?.url;
+  const bizIcs = bizFeed ? (await api.get(new URL(bizFeed).pathname)).data.toString() : '';
+  check('B5', 'Personal calendar has no business deadline; business calendar has it', !!ics && !/Commercial|20270418/i.test(ics) && /20270418/.test(bizIcs));
   check('D4', 'Calendar feed has no event for the unconfirmed clinic date', !!ics && !/Cascade|clinic|2027040[45]/i.test(ics), feedUrl ? `${(ics.match(/BEGIN:VEVENT/g) ?? []).length} events` : 'no feed url');
 
   // ---- Duplicate import, correction, deletion
