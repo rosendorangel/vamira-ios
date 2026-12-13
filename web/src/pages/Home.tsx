@@ -64,6 +64,10 @@ export default function Home() {
           <section>
             <h2 className="section-title">Upcoming deadlines <Link to="/tasks">All tasks</Link></h2>
             <div className="card">
+              {(s?.unconfirmedDeadlines ?? 0) > 0 && <Link to="/tasks" className="deadline" style={{ gridTemplateColumns: '28px minmax(0, 1fr)' }}>
+                <I.alert width={18} style={{ color: 'var(--warn)' }} aria-hidden="true" />
+                <div><div className="row-title">{s.unconfirmedDeadlines} date{s.unconfirmedDeadlines > 1 ? 's' : ''} to confirm</div><div className="row-meta">Unclear dates stay out of reminders until you check them</div></div>
+              </Link>}
               {s?.deadlines?.length ? s.deadlines.map((d: any) => (
                 <Link key={d.id} to={`/documents/${d.documentId}`} className="deadline">
                   <DateChip date={d.dueDate} />

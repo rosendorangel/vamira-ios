@@ -75,17 +75,7 @@ export default function DocumentDetail() {
             </section>
           )}
 
-          {d.deadlines.length > 0 && (
-            <section className="card card-pad">
-              <h2 className="section-title">Important dates</h2>
-              {d.deadlines.map((x: any) => (
-                <div key={x.id} className="row" style={{ justifyContent: 'space-between', padding: '5px 0' }}>
-                  <div><b>{fmtDate(x.due_date)}</b> <span className="muted">· {x.kind.replace('_', ' ')}</span><div className="muted" style={{ fontSize: 12.5 }}>{x.description}</div></div>
-                  <span className={`prov ${x.source}`}>{x.source}</span>
-                </div>
-              ))}
-            </section>
-          )}
+          <DatesCard d={d} wsId={ws!.id} docId={doc.id} onPage={(p) => nav(`?page=${p}`, { replace: true })} onSaved={load} />
 
           <DocChat wsId={ws!.id} docId={doc.id} disabled={doc.status === 'processing'} />
 
@@ -220,6 +210,70 @@ function DocChat({ wsId, docId, disabled }: { wsId: string; docId: string; disab
       <h2 className="section-title">Ask about this document</h2>
       <form className="row" onSubmit={ask}><input className="input" disabled={disabled} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. What are the cancellation terms?" /><button className="btn primary" disabled={busy || disabled}>{busy ? '…' : 'Ask'}</button></form>
       {a && <div style={{ marginTop: 12 }}><AnswerBody a={a} /></div>}
+    </section>
+  );
+}
+
+const KINDS: [string, string][] = [['payment_due', 'Payment due'], ['renewal', 'Renewal'], ['expiration', 'Expires'], ['filing', 'Filing due'], ['appointment', 'Appointment'], ['other', 'Other']];
+const kindLabel = (k: string) => KINDS.find(([v]) => v === k)?.[1] ?? k;
+
+/** Important dates, with confirm and correct. An unconfirmed date never reaches reminders or the calendar until the user confirms it. */
+function DatesCard({ d, wsId, docId, onPage, onSaved }: { d: any; wsId: string; docId: string; onPage: (p: number) => void; onSaved: () => void }) {
+  const { toast } = useApp();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [form, setForm] = useState({ dueDate: '', kind: 'payment_due', description: '' });
+  if (d.document.status === 'processing') return null;
+  const startEdit = (x: any) => { setEditing(x?.id ?? 'new'); setForm(x ? { dueDate: x.due_date, kind: x.kind, description: x.description } : { dueDate: '', kind: 'payment_due', description: '' }); };
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      if (editing === 'new') await api.post(`/api/workspaces/${wsId}/documents/${docId}/deadlines`, form);
+      else await api.patch(`/api/workspaces/${wsId}/deadlines/${editing}`, { ...form, status: 'open' });
+      toast('Date saved. It will appear in your reminders.'); setEditing(null); onSaved();
+    } catch (err: any) { toast(err.message); }
+  }
+  async function confirmDate(x: any) {
+    try { await api.patch(`/api/workspaces/${wsId}/deadlines/${x.id}`, { status: 'open' }); toast(`Confirmed ${fmtDate(x.due_date)}`); onSaved(); } catch (err: any) { toast(err.message); }
+  }
+  async function dismiss(x: any) {
+    try { await api.patch(`/api/workspaces/${wsId}/deadlines/${x.id}`, { status: 'dismissed' }); toast('Dismissed'); onSaved(); } catch (err: any) { toast(err.message); }
+  }
+  const editor = (
+    <form onSubmit={save} className="date-edit" aria-label="Edit date">
+      <div className="grid2">
+        <div className="field"><label className="label" htmlFor="dl-date">Date</label><input id="dl-date" className="input" type="date" required value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></div>
+        <div className="field"><label className="label" htmlFor="dl-kind">What happens</label><select id="dl-kind" className="select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+      </div>
+      <div className="field"><label className="label" htmlFor="dl-desc">Note</label><input id="dl-desc" className="input" required maxLength={300} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="e.g. Pay the water bill" /></div>
+      <div className="row"><button className="btn primary sm">Save date</button><button type="button" className="btn ghost sm" onClick={() => setEditing(null)}>Cancel</button></div>
+    </form>
+  );
+  return (
+    <section className="card card-pad">
+      <h2 className="section-title">Important dates <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => startEdit(null)}>Add a date</button></h2>
+      {d.deadlines.length === 0 && editing !== 'new' && <div className="muted" style={{ fontSize: 13 }}>No due, renewal or expiry date was found in this document.</div>}
+      {d.deadlines.map((x: any) => (
+        <div key={x.id} className={`date-row ${x.status === 'unconfirmed' ? 'unconfirmed' : ''} ${x.status === 'done' || x.status === 'dismissed' ? 'closed' : ''}`}>
+          {editing === x.id ? editor : <>
+            <div className="date-main">
+              <div><b>{fmtDate(x.due_date)}</b> <span className="muted">· {kindLabel(x.kind)}</span>
+                {x.page_no ? <button className="cite" style={{ border: 0, marginLeft: 6 }} onClick={() => onPage(x.page_no)} title="Show the page this date came from">p.{x.page_no}</button> : null}
+                {x.status === 'done' && <span className="badge" style={{ marginLeft: 6 }}>Done</span>}
+                {x.status === 'dismissed' && <span className="badge" style={{ marginLeft: 6 }}>Dismissed</span>}
+              </div>
+              <div className="muted" style={{ fontSize: 12.5 }}>{x.description}</div>
+              {x.status === 'unconfirmed' && <div className="date-warn" role="note"><I.alert width={14} aria-hidden="true" /> <span><b>Not confirmed.</b> {x.uncertainty ?? 'Check this date against the document.'} It stays out of reminders and your calendar until you confirm it.</span></div>}
+            </div>
+            <div className="date-actions">
+              {x.status === 'unconfirmed' && <button className="btn primary sm" onClick={() => confirmDate(x)}>Confirm {fmtDate(x.due_date)}</button>}
+              <button className="btn sm" onClick={() => startEdit(x)}>{x.status === 'unconfirmed' ? 'Change date' : 'Edit'}</button>
+              {x.status === 'unconfirmed' && <button className="btn ghost sm" onClick={() => dismiss(x)}>Not a deadline</button>}
+              {x.status !== 'unconfirmed' && <span className={`prov ${x.source}`}>{x.source === 'user' ? 'confirmed by you' : x.source}</span>}
+            </div>
+          </>}
+        </div>
+      ))}
+      {editing === 'new' && editor}
     </section>
   );
 }

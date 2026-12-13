@@ -9,6 +9,7 @@ import { ingestDocument } from '../ingest/service.js';
 import { enqueue } from '../jobs/queue.js';
 import { hybridSearch, groupByDocument } from '../search/service.js';
 import { answerQuestion } from '../search/chat.js';
+import { refreshHeaderChunk } from '../jobs/process.js';
 import { buildFilename } from '../lib/naming.js';
 
 const docOut = (d: any) => ({
@@ -57,19 +58,20 @@ export function workspaceRoutes() {
   r.get('/:wid/summary', async (c) => {
     const { wid } = await ws(c);
     const db = c.get('ctx').db;
-    const [counts, review, recent, deadlines, activity, usage] = await Promise.all([
+    const [counts, review, recent, deadlines, activity, usage, unconfirmed] = await Promise.all([
       db.query(`SELECT status, count(*)::int AS n FROM documents WHERE workspace_id=$1 AND deleted_at IS NULL GROUP BY status`, [wid]),
       db.query(`${DOC_SELECT} WHERE d.workspace_id=$1 AND d.deleted_at IS NULL AND d.status IN ('needs_review','failed') ORDER BY d.updated_at DESC LIMIT 6`, [wid]),
       db.query(`${DOC_SELECT} WHERE d.workspace_id=$1 AND d.deleted_at IS NULL ORDER BY d.created_at DESC LIMIT 8`, [wid]),
       db.query(`SELECT dl.*, d.title FROM deadlines dl JOIN documents d ON d.id=dl.document_id WHERE dl.workspace_id=$1 AND dl.status='open' AND d.deleted_at IS NULL AND dl.due_date >= current_date - 7 ORDER BY dl.due_date LIMIT 6`, [wid]),
       db.query(`SELECT action, target_id, metadata, created_at FROM audit_log WHERE workspace_id=$1 ORDER BY created_at DESC LIMIT 8`, [wid]),
       db.query(`SELECT count(*)::int AS calls, coalesce(sum(input_tokens+output_tokens),0)::int AS tokens, coalesce(sum(cost_usd),0)::float AS cost FROM ai_usage WHERE workspace_id=$1 AND created_at > now() - interval '30 days'`, [wid]),
+      db.query(`SELECT count(*)::int AS n FROM deadlines dl JOIN documents d ON d.id=dl.document_id WHERE dl.workspace_id=$1 AND dl.status='unconfirmed' AND d.deleted_at IS NULL`, [wid]),
     ]);
     return c.json({
       counts: Object.fromEntries(counts.rows.map((x: any) => [x.status, x.n])),
       review: review.rows.map(docOut), recent: recent.rows.map(docOut),
       deadlines: deadlines.rows.map((d: any) => ({ id: d.id, documentId: d.document_id, title: d.title, kind: d.kind, dueDate: isoDate(d.due_date), description: d.description, source: d.source })),
-      activity: activity.rows, aiUsage30d: usage.rows[0],
+      activity: activity.rows, aiUsage30d: usage.rows[0], unconfirmedDeadlines: unconfirmed.rows[0].n,
     });
   });
 
@@ -128,7 +130,7 @@ export function workspaceRoutes() {
       db.query(`SELECT id, kind, page_no, mime_type, size_bytes FROM document_files WHERE document_id=$1 ORDER BY kind, page_no NULLS FIRST`, [id]),
       db.query(`SELECT page_no, text, ocr_engine, ocr_confidence FROM document_pages WHERE document_id=$1 ORDER BY page_no`, [id]),
       db.query(`SELECT id, key, value, value_type, page_no, source, evidence FROM document_fields WHERE document_id=$1 ORDER BY source, key`, [id]),
-      db.query(`SELECT id, kind, due_date, description, page_no, source, status FROM deadlines WHERE document_id=$1 ORDER BY due_date`, [id]),
+      db.query(`SELECT id, kind, due_date, description, page_no, source, status, uncertainty FROM deadlines WHERE document_id=$1 ORDER BY due_date`, [id]),
       db.query(`SELECT actor, changes, created_at FROM classification_history WHERE document_id=$1 ORDER BY created_at DESC`, [id]),
       base.issuer ? db.query(`SELECT id, title, doc_date, doc_type FROM documents WHERE workspace_id=$1 AND id<>$2 AND deleted_at IS NULL AND lower(issuer)=lower($3) ORDER BY doc_date DESC NULLS LAST LIMIT 8`, [wid, id, base.issuer]) : Promise.resolve({ rows: [] }),
       db.query(`SELECT status, attempts, max_attempts, last_error, run_after FROM jobs WHERE document_id=$1 ORDER BY created_at DESC LIMIT 1`, [id]),
@@ -218,6 +220,7 @@ export function workspaceRoutes() {
           ON CONFLICT (workspace_id,kind,match_key) DO UPDATE SET value=EXCLUDED.value, hits=preferences.hits+1, updated_at=now()`, [uuid(), wid, issuer.slice(0, 80), JSON.stringify({ category: category.slug })]);
       }
     });
+    if (changes.title || changes.docType || changes.issuer || changes.fields) await refreshHeaderChunk(ctx, id);
     await audit(db, { userId: u.id, workspaceId: wid, action: 'document.update', targetType: 'document', targetId: id, metadata: Object.keys(changes), ip: clientIp(c) });
     return c.json({ ok: true, changes });
   });
@@ -301,15 +304,46 @@ export function workspaceRoutes() {
   r.get('/:wid/deadlines', async (c) => {
     const { wid } = await ws(c);
     const rows = (await c.get('ctx').db.query(`SELECT dl.*, d.title FROM deadlines dl JOIN documents d ON d.id=dl.document_id WHERE dl.workspace_id=$1 AND d.deleted_at IS NULL ORDER BY dl.status, dl.due_date`, [wid])).rows;
-    return c.json({ deadlines: rows.map((d: any) => ({ id: d.id, documentId: d.document_id, title: d.title, kind: d.kind, dueDate: isoDate(d.due_date), description: d.description, source: d.source, status: d.status, page: d.page_no })) });
+    return c.json({ deadlines: rows.map((d: any) => ({ id: d.id, documentId: d.document_id, title: d.title, kind: d.kind, dueDate: isoDate(d.due_date), description: d.description, source: d.source, status: d.status, page: d.page_no, uncertainty: d.uncertainty ?? null })) });
   });
+  const DeadlineKind = z.enum(['renewal', 'expiration', 'payment_due', 'filing', 'appointment', 'other']);
+  const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD').refine((v) => !isNaN(Date.parse(v)), 'Invalid date');
+  /**
+   * Confirm, correct, complete or dismiss a deadline. Changing the date, kind or description makes it the user's
+   * (source=user), clears the uncertainty note, and keeps it through reprocessing.
+   */
   r.patch('/:wid/deadlines/:did', async (c) => {
-    const { wid } = await ws(c, 'editor');
-    const { status } = z.object({ status: z.enum(['open', 'done', 'dismissed']) }).parse(await c.req.json());
+    const { u, wid } = await ws(c, 'editor');
+    const b = z.object({ status: z.enum(['open', 'done', 'dismissed']).optional(), dueDate: IsoDate.optional(), kind: DeadlineKind.optional(), description: z.string().min(1).max(300).optional() }).parse(await c.req.json());
     const did = c.req.param('did');
     if (!isUuid(did)) throw new HttpError(404, 'Not found');
-    await c.get('ctx').db.query('UPDATE deadlines SET status=$3 WHERE id=$1 AND workspace_id=$2', [did, wid, status]);
-    return c.json({ ok: true });
+    const db = c.get('ctx').db;
+    const before = (await db.query<any>('SELECT * FROM deadlines WHERE id=$1 AND workspace_id=$2', [did, wid])).rows[0];
+    if (!before) throw new HttpError(404, 'Not found');
+    const edited = (b.dueDate !== undefined && b.dueDate !== isoDate(before.due_date)) || (b.kind !== undefined && b.kind !== before.kind) || (b.description !== undefined && b.description !== before.description);
+    // Opening an unconfirmed date is the user's confirmation of it.
+    const confirmed = before.status === 'unconfirmed' && (b.status === 'open' || edited);
+    const status = b.status ?? (confirmed ? 'open' : before.status);
+    await db.tx(async (t) => {
+      await t.query(`UPDATE deadlines SET status=$3, due_date=$4, kind=$5, description=$6, source=$7, uncertainty=$8 WHERE id=$1 AND workspace_id=$2`,
+        [did, wid, status, b.dueDate ?? isoDate(before.due_date), b.kind ?? before.kind, b.description ?? before.description, edited || confirmed ? 'user' : before.source, edited || confirmed ? null : before.uncertainty]);
+      if (edited || confirmed) await t.query('INSERT INTO classification_history (id,document_id,actor,user_id,changes) VALUES ($1,$2,$3,$4,$5)', [uuid(), before.document_id, 'user', u.id,
+        JSON.stringify({ deadline: { from: { date: isoDate(before.due_date), kind: before.kind, status: before.status }, to: { date: b.dueDate ?? isoDate(before.due_date), kind: b.kind ?? before.kind, status } } })]);
+    });
+    await audit(db, { userId: u.id, workspaceId: wid, action: confirmed ? 'deadline.confirm' : edited ? 'deadline.update' : 'deadline.status', targetType: 'deadline', targetId: did, ip: clientIp(c) });
+    return c.json({ ok: true, status });
+  });
+  r.post('/:wid/documents/:id/deadlines', async (c) => {
+    const { u, wid } = await ws(c, 'editor');
+    const id = c.req.param('id');
+    await docIn(c, wid, id);
+    const b = z.object({ dueDate: IsoDate, kind: DeadlineKind.default('other'), description: z.string().min(1).max(300), page: z.number().int().positive().nullable().optional() }).parse(await c.req.json());
+    const db = c.get('ctx').db;
+    const did = uuid();
+    await db.query(`INSERT INTO deadlines (id,document_id,workspace_id,kind,due_date,description,page_no,source,status) VALUES ($1,$2,$3,$4,$5,$6,$7,'user','open')`, [did, id, wid, b.kind, b.dueDate, b.description, b.page ?? null]);
+    await db.query('INSERT INTO classification_history (id,document_id,actor,user_id,changes) VALUES ($1,$2,$3,$4,$5)', [uuid(), id, 'user', u.id, JSON.stringify({ deadline: { from: null, to: { date: b.dueDate, kind: b.kind } } })]);
+    await audit(db, { userId: u.id, workspaceId: wid, action: 'deadline.create', targetType: 'deadline', targetId: did, ip: clientIp(c) });
+    return c.json({ ok: true, id: did });
   });
 
   // ---------- Activity, learned preferences, export ----------

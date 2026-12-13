@@ -1,0 +1,177 @@
+{
+  "started": "2026-12-13T20:52:54.699Z",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "passed": 24,
+  "total": 25,
+  "checks": [
+    {
+      "id": "A1",
+      "name": "Letter A originals preserved byte-for-byte",
+      "pass": true,
+      "detail": "2 original pages"
+    },
+    {
+      "id": "A2",
+      "name": "Issue date is March 2, not the due date",
+      "pass": true,
+      "detail": "docDate=2027-03-02"
+    },
+    {
+      "id": "A3",
+      "name": "Payment due April 15, 2027 found on page 2",
+      "pass": true,
+      "detail": "[[\"payment_due\",\"2027-04-15\",2,\"extracted\",\"open\"]]"
+    },
+    {
+      "id": "A4",
+      "name": "Due date is not confused with issue date",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "A5",
+      "name": "Answer states $148.20 and April 15, 2027",
+      "pass": true,
+      "detail": "You have two balances to pay. First, you owe $148.20 to the Riverbend County Water District for a meter replacement and service, which is due by April 15, 2027 [S1][S2]. This is stated in the Water District Notice of Unp"
+    },
+    {
+      "id": "A6",
+      "name": "Answer cites letter A page 2",
+      "pass": true,
+      "detail": "[[\"Water District Notice of Unpaid Balance\",2],[\"Water District Notice of Unpaid Balance\",1],[\"Cascade Valley Clinic Medical Statement\",1]]"
+    },
+    {
+      "id": "A7",
+      "name": "Cited page text contains the amount (verified against the original page)",
+      "pass": true,
+      "detail": "page2 OCR: RIVERBEND COUNTY WATER DISTRICT - Page 2 Amount owed for meter replacement and service: $148.20 Pay $148.20 by April 15,"
+    },
+    {
+      "id": "B1",
+      "name": "Personal search never returns the business invoice",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "B2",
+      "name": "Personal answer reveals no business details",
+      "pass": true,
+      "detail": "I couldn't find support for an answer in this workspace's documents."
+    },
+    {
+      "id": "B3",
+      "name": "Business answer finds $1,482 due April 18",
+      "pass": true,
+      "detail": "You owe Riverbend County Water District $1,482.00, and the payment is due by April 18, 2027 [S1]."
+    },
+    {
+      "id": "B4",
+      "name": "Personal deadlines contain no business deadline",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "C1",
+      "name": "Receipt has no invented deadline",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "id": "C2",
+      "name": "Receipt question explains no due date was found",
+      "pass": true,
+      "detail": "The Greenleaf Hardware purchase was paid in full at the time of purchase on February 20, 2027, so there is no payment currently due [S1]."
+    },
+    {
+      "id": "D1",
+      "name": "Ambiguous letter is sent to review",
+      "pass": true,
+      "detail": "status=needs_review reasons=[\"Classification confidence 70% is below the 75% auto-file threshold\",\"Confirm the date: The document says 04/05/2027, which could mean April 5, 2027 or May 4, 2027.\"]"
+    },
+    {
+      "id": "D2",
+      "name": "No unconfirmed deadline is created from 04/05",
+      "pass": true,
+      "detail": "[[\"2027-04-05\",\"extracted\",\"unconfirmed\"]]"
+    },
+    {
+      "id": "D3",
+      "name": "Review reasons mention the unclear date",
+      "pass": true,
+      "detail": "[\"Classification confidence 70% is below the 75% auto-file threshold\",\"Confirm the date: The document says 04/05/2027, which could mean April 5, 2027 or May 4, 2027.\"]"
+    },
+    {
+      "id": "D5",
+      "name": "Blurry amount is not stated as fact",
+      "pass": false,
+      "detail": "You owe a balance of $27.67 to Cascade Valley Clinic [S1]."
+    },
+    {
+      "id": "D4",
+      "name": "Calendar feed has no event for the unconfirmed clinic date",
+      "pass": true,
+      "detail": "2 events"
+    },
+    {
+      "id": "E1",
+      "name": "Importing letter A again does not create a duplicate",
+      "pass": true,
+      "detail": "duplicate=true docs=3"
+    },
+    {
+      "id": "E2",
+      "name": "No duplicate reminder after re-import",
+      "pass": true,
+      "detail": "1 payment deadlines"
+    },
+    {
+      "id": "E3",
+      "name": "User can confirm or correct the unclear date",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "E4",
+      "name": "Corrections survive reprocessing",
+      "pass": true,
+      "detail": "title=Water district unpaid balance notice"
+    },
+    {
+      "id": "E5",
+      "name": "Corrected title is searchable",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "E6",
+      "name": "Deleted letter disappears from answers, deadlines and calendar",
+      "pass": true,
+      "detail": "I couldn't find support for an answer in this workspace's documents."
+    },
+    {
+      "id": "F1",
+      "name": "Unsupported question abstains without citing an unrelated page",
+      "pass": true,
+      "detail": "I couldn't find support for an answer in this workspace's documents."
+    }
+  ],
+  "usage": [
+    {
+      "operation": "classify",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 5,
+      "cost": 0.006672,
+      "avg_ms": 9419
+    },
+    {
+      "operation": "chat",
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "calls": 7,
+      "cost": 0.002609,
+      "avg_ms": 3240
+    }
+  ]
+}

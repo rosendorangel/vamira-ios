@@ -1,0 +1,45 @@
+# Implementation record
+
+## Session 1 (2026-12-13): VAM-002 Unclear dates need confirmation
+
+**User story.** As someone who photographs a confusing letter, I want Vamira to tell me when a date could be read two ways, keep it out of my reminders until I check it, and let me fix it in one step, so I never miss or chase the wrong deadline.
+
+**Acceptance criteria (Given/When/Then)**
+
+- Given a letter that says only `04/05/2027`, when it is processed, then the deadline is stored as *unconfirmed* with the explanation "could mean April 5, 2027 or May 4, 2027", the document goes to review, and the date does not appear in the calendar feed or upcoming deadlines. (Reference checks D1 to D4)
+- Given another date in the same document settles the convention (`03/15/2027`), then `04/05/2027` is not flagged. (unit test)
+- Given an AI-inferred date that is not written in the document, then it is also unconfirmed. (unit test)
+- Given an unconfirmed date, when the user taps Confirm or changes the date, then it becomes theirs (`source=user`), the note clears, and it appears in reminders and the calendar. (E3, browser click test)
+- Given user corrections (title, fields, tags, a date), when the document is reprocessed, then the corrections survive. (E4)
+- Given a corrected title or field, then search finds the document by the corrected text. (E5)
+- Given an unconfirmed date, when the assistant answers a date question, then the source is labelled UNCONFIRMED and the prompt forbids stating it as fact.
+
+**Changed files**
+
+| Area | File | Change |
+|---|---|---|
+| Schema | `server/src/db/schema.sql` | `deadlines.uncertainty`; status allows `unconfirmed` (idempotent migration at startup) |
+| Validation | `server/src/ai/validate.ts` | `dateAmbiguity()`; inferred or ambiguous deadlines get an uncertainty note; ambiguous date fields marked inferred |
+| Pipeline | `server/src/jobs/process.ts` | Unconfirmed deadlines force review; reprocess keeps user-edited columns, fields, tags, deadlines and done/dismissed status; `refreshHeaderChunk()` |
+| API | `server/src/routes/workspace.ts` | `PATCH /deadlines/:id` accepts date, kind, description, confirm; `POST /documents/:id/deadlines`; history and audit entries; summary count of dates to confirm |
+| Answers | `server/src/search/chat.ts`, `server/src/ai/prompts.ts` | Unconfirmed deadlines passed as UNCONFIRMED sources with a no-guess rule |
+| UI | `web/src/pages/DocumentDetail.tsx` | Important dates card: Confirm, Change date, Not a deadline, Add a date, page link |
+| UI | `web/src/pages/Tasks.tsx`, `Home.tsx` | "Needs your confirmation" section; "N dates to confirm" on Home; removed stale "calendar sync planned" copy |
+| UI | `web/src/styles.css` | Date rows; phone fixes (no horizontal overflow, viewer not pinned on one column, Tasks actions wrap at narrow widths) |
+| Tests | `server/test/dates.test.ts`, `server/test/reference.test.ts`, `server/test/reference/scenario.ts`, `server/src/scripts/reference-live.ts` | 6 new tests; scenario harness |
+
+**Compatibility and rollback.** Additive migration: existing deadlines keep their status; old code ignores the new column but would fail on rows with status `unconfirmed` only if it validated statuses (it does not). To roll back, revert the PR, then run `UPDATE deadlines SET status='open' WHERE status='unconfirmed'` before restarting old code so those dates are not hidden. No data is deleted.
+
+**Verification**
+
+| Check | Result |
+|---|---|
+| Typecheck (server, web) | Passed |
+| Automated tests | 54/54 passed (was 48) |
+| Reference scenario, offline engine | All product-logic checks pass; 5 model-quality checks are live-only by design |
+| Reference scenario, live Gemini 3.5 Flash-Lite | 24/25 passed (baseline 18/24). Cost of the run $0.0093, classify avg 9.4 s, answers avg 3.2 s |
+| Visual review | 320, 390, 1440 px for Home, Tasks, document page; no horizontal overflow (`evidence/screens/`) |
+| Browser click test | Change date on the unclear letter saved May 4, marked "confirmed by you", and the date entered the calendar feed |
+| Independent review | Not done. All reviews this session were self-performed. |
+
+**Unresolved defects.** VAM-007 (OCR reads blurry `$2?.6?` as `$27.67` at 94% page confidence; word confidence does not separate it from clean text, so it cannot be detected from text alone). AI summaries can still repeat an unconfirmed date in prose (VAM-008).

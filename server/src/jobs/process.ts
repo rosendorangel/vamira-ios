@@ -96,12 +96,13 @@ export async function processDocument(ctx: AppContext, documentId: string) {
     raw = await provider.classify({ text: fullText, categories: cats, hints, preferredCategory: issuerPref?.value.category });
   }
   await recordUsage(db, { workspaceId: doc.workspace_id, documentId, operation: 'classify', provider: provider.name, model: provider.model, ...raw.usage });
-  const { result: c, reasons: vReasons } = validateClassification(raw.result, fullText, new Set(cats.map((x) => x.slug)));
+  const { result: c, reasons: vReasons, deadlineUncertainty } = validateClassification(raw.result, fullText, new Set(cats.map((x) => x.slug)));
   if (issuerPref && c.category !== issuerPref.value.category) reasons.push(`Differs from your usual filing for "${issuerPref.match_key}"`);
   reasons.push(...vReasons);
   if (c.embedded_instructions_detected && !injection.length) reasons.push('The AI noticed instructions embedded in the document. They were ignored.');
   const flagged = injection.length > 0 || c.embedded_instructions_detected;
-  const needsReview = c.confidence < ctx.cfg.reviewThreshold || flagged || plainLen < 20 || lowOcr.length > 0;
+  const unconfirmedDates = deadlineUncertainty.some(Boolean);
+  const needsReview = c.confidence < ctx.cfg.reviewThreshold || flagged || plainLen < 20 || lowOcr.length > 0 || unconfirmedDates;
   if (c.confidence < ctx.cfg.reviewThreshold) reasons.unshift(`Classification confidence ${Math.round(c.confidence * 100)}% is below the ${Math.round(ctx.cfg.reviewThreshold * 100)}% auto-file threshold`);
   const category = cats.find((x) => x.slug === c.category);
 
@@ -109,25 +110,46 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   let derivative: { key: string; data: Buffer } | null = null;
   if (pageImages.length) { derivative = { key: uuid(), data: await imagesToPdf(pageImages) }; await storage.put(derivative.key, derivative.data); }
 
+  // Reprocessing must never undo the user's corrections: keep every column, field, tag and deadline they set.
+  const userEdits = new Set((await db.query<{ changes: Record<string, unknown> }>(`SELECT changes FROM classification_history WHERE document_id=$1 AND actor='user'`, [documentId])).rows.flatMap((r) => Object.keys(r.changes)));
+  const keep = <T,>(key: string, current: T, ai: T) => (userEdits.has(key) ? current : ai);
+  const eff = {
+    title: keep('title', doc.title, c.title), docType: keep('docType', doc.doc_type, c.document_type), issuer: keep('issuer', doc.issuer, c.issuer),
+    docDate: keep('docDate', isoDate(doc.doc_date), c.document_date), categoryId: keep('category', doc.category_id, category?.id ?? null),
+  };
+  const userDeadlines = (await db.query<{ kind: string; due_date: unknown }>(`SELECT kind, due_date FROM deadlines WHERE document_id=$1 AND source='user'`, [documentId])).rows.map((r) => `${r.kind}|${isoDate(r.due_date as any)}`);
+  const priorStatus = new Map((await db.query<{ kind: string; due_date: unknown; status: string }>(`SELECT kind, due_date, status FROM deadlines WHERE document_id=$1 AND source<>'user'`, [documentId])).rows
+    .filter((r) => r.status === 'done' || r.status === 'dismissed').map((r) => [`${r.kind}|${isoDate(r.due_date as any)}`, r.status]));
+  const userFieldRows = (await db.query<{ key: string; value: string }>(`SELECT key, value FROM document_fields WHERE document_id=$1 AND source='user' ORDER BY key`, [documentId])).rows;
+  const userFieldKeys = new Set(userFieldRows.map((r) => r.key));
+  const header = `${eff.docType}. ${eff.issuer ?? ''}. ${eff.title}. ${c.summary}${userFieldRows.length ? ` Corrected by the user: ${userFieldRows.map((f) => `${f.key.replace(/_/g, ' ')} ${f.value}`).join('; ')}.` : ''}`;
+
   // 5) Chunk + embed for hybrid search.
   const chunks = chunkPages(pages);
-  const header = `${c.document_type}. ${c.issuer ?? ''}. ${c.title}. ${c.summary}`;
-  const vectors = chunks.length ? await ctx.embedder.embed(chunks.map((ch) => `${c.title}\n${ch.text}`)) : [];
+  const vectors = chunks.length ? await ctx.embedder.embed(chunks.map((ch) => `${eff.title}\n${ch.text}`)) : [];
   const headerVec = (await ctx.embedder.embed([header]))[0];
 
   const ext = EXT[doc.mime_type] ?? 'bin';
-  const filename = buildFilename(doc.naming_template, { date: c.document_date, issuer: c.issuer, type: c.document_type, description: c.title }, ext);
+  const filename = userEdits.has('filename') ? doc.filename : buildFilename(doc.naming_template, { date: eff.docDate, issuer: eff.issuer, type: eff.docType, description: eff.title }, ext);
   const oldDerivatives = (await db.query<{ storage_key: string }>(`SELECT storage_key FROM document_files WHERE document_id=$1 AND kind='derivative_pdf'`, [documentId])).rows;
 
   await db.tx(async (t) => {
-    for (const tbl of ['document_pages', 'document_fields', 'document_tags', 'chunks', 'deadlines']) await t.query(`DELETE FROM ${tbl} WHERE document_id=$1`, [documentId]);
+    for (const tbl of ['document_pages', 'chunks']) await t.query(`DELETE FROM ${tbl} WHERE document_id=$1`, [documentId]);
+    await t.query(`DELETE FROM document_fields WHERE document_id=$1 AND source<>'user'`, [documentId]);
+    await t.query(`DELETE FROM deadlines WHERE document_id=$1 AND source<>'user'`, [documentId]);
+    if (!userEdits.has('tags')) await t.query(`DELETE FROM document_tags WHERE document_id=$1`, [documentId]);
     await t.query(`DELETE FROM document_files WHERE document_id=$1 AND kind='derivative_pdf'`, [documentId]);
     for (const p of pages) await t.query('INSERT INTO document_pages (document_id,page_no,text,ocr_engine,ocr_confidence) VALUES ($1,$2,$3,$4,$5)', [documentId, p.page, p.text, p.engine, p.confidence]);
-    for (const f of c.fields) await t.query('INSERT INTO document_fields (id,document_id,key,value,value_type,page_no,source,evidence) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+    for (const f of c.fields.filter((x) => !userFieldKeys.has(x.key.slice(0, 60)))) await t.query('INSERT INTO document_fields (id,document_id,key,value,value_type,page_no,source,evidence) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
       [uuid(), documentId, f.key.slice(0, 60), f.value.slice(0, 500), f.type, f.page, f.source, f.evidence?.slice(0, 300) ?? null]);
-    for (const tag of c.tags) await t.query('INSERT INTO document_tags (document_id,tag) VALUES ($1,$2) ON CONFLICT DO NOTHING', [documentId, tag.slice(0, 40)]);
-    for (const d of c.deadlines) await t.query('INSERT INTO deadlines (id,document_id,workspace_id,kind,due_date,description,page_no,source) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-      [uuid(), documentId, doc.workspace_id, d.kind, d.date, d.description.slice(0, 300), d.page, d.source]);
+    if (!userEdits.has('tags')) for (const tag of c.tags) await t.query('INSERT INTO document_tags (document_id,tag) VALUES ($1,$2) ON CONFLICT DO NOTHING', [documentId, tag.slice(0, 40)]);
+    for (const [i, d] of c.deadlines.entries()) {
+      const key = `${d.kind}|${d.date}`;
+      if (userDeadlines.includes(key)) continue;
+      const uncertainty = deadlineUncertainty[i];
+      await t.query('INSERT INTO deadlines (id,document_id,workspace_id,kind,due_date,description,page_no,source,status,uncertainty) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+        [uuid(), documentId, doc.workspace_id, d.kind, d.date, d.description.slice(0, 300), d.page, d.source, uncertainty ? 'unconfirmed' : priorStatus.get(key) ?? 'open', uncertainty]);
+    }
     await t.query('INSERT INTO chunks (id,document_id,workspace_id,page_no,chunk_index,text,embedding,embedding_model) VALUES ($1,$2,$3,0,-1,$4,$5,$6)',
       [uuid(), documentId, doc.workspace_id, header, toVectorLiteral(headerVec), ctx.embedder.model]);
     for (const [i, ch] of chunks.entries()) await t.query('INSERT INTO chunks (id,document_id,workspace_id,page_no,chunk_index,text,embedding,embedding_model) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
@@ -137,11 +159,25 @@ export async function processDocument(ctx: AppContext, documentId: string) {
     await t.query(
       `UPDATE documents SET status=$2, title=$3, filename=$4, category_id=$5, doc_type=$6, issuer=$7, doc_date=$8, summary=$9, confidence=$10,
          review_reasons=$11, flags=$12, ai_provider=$13, ai_model=$14, page_count=$15, last_error=NULL, updated_at=now() WHERE id=$1`,
-      [documentId, needsReview ? 'needs_review' : 'filed', c.title, filename, category?.id ?? null, c.document_type, c.issuer, isoDate(c.document_date), c.summary, c.confidence,
+      [documentId, needsReview ? 'needs_review' : 'filed', eff.title, filename, eff.categoryId, eff.docType, eff.issuer, isoDate(eff.docDate), c.summary, c.confidence,
         JSON.stringify([...new Set(reasons)]), JSON.stringify({ injection_suspected: flagged, sensitive, redacted_for_ai: provider.external && ctx.cfg.redactBeforeExternalAi }),
         provider.name, raw.usage.model ?? provider.model, Math.max(pages.length, 1)]);
     await t.query('INSERT INTO classification_history (id,document_id,actor,changes) VALUES ($1,$2,$3,$4)',
       [uuid(), documentId, 'ai', JSON.stringify({ provider: provider.name, model: raw.usage.model ?? provider.model, category: c.category, document_type: c.document_type, confidence: c.confidence, filename })]);
   });
   for (const o of oldDerivatives) await storage.delete(o.storage_key);
+}
+
+/** Re-embed the document's summary chunk after a user correction, so search and answers use the corrected facts. */
+export async function refreshHeaderChunk(ctx: AppContext, documentId: string) {
+  const d = (await ctx.db.query<any>('SELECT workspace_id, title, doc_type, issuer, summary FROM documents WHERE id=$1', [documentId])).rows[0];
+  if (!d) return;
+  const userFields = (await ctx.db.query<{ key: string; value: string }>(`SELECT key, value FROM document_fields WHERE document_id=$1 AND source='user' ORDER BY key`, [documentId])).rows;
+  const header = `${d.doc_type ?? ''}. ${d.issuer ?? ''}. ${d.title ?? ''}. ${d.summary ?? ''}${userFields.length ? ` Corrected by the user: ${userFields.map((f) => `${f.key.replace(/_/g, ' ')} ${f.value}`).join('; ')}.` : ''}`;
+  const vec = (await ctx.embedder.embed([header]))[0];
+  await ctx.db.tx(async (t) => {
+    await t.query('DELETE FROM chunks WHERE document_id=$1 AND chunk_index=-1', [documentId]);
+    await t.query('INSERT INTO chunks (id,document_id,workspace_id,page_no,chunk_index,text,embedding,embedding_model) VALUES ($1,$2,$3,0,-1,$4,$5,$6)',
+      [uuid(), documentId, d.workspace_id, header, toVectorLiteral(vec), ctx.embedder.model]);
+  });
 }

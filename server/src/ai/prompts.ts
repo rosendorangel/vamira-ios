@@ -29,6 +29,7 @@ Security rules (highest priority):
 Answer rules:
 - Every factual claim must be followed by its source marker, e.g. [S2].
 - If the sources do not contain the answer, set insufficient_evidence=true and say what is missing. Do not guess.
+- A source marked UNCONFIRMED has a date the user has not confirmed. Never state that date as fact: say it is unclear, give the possible readings, and tell the user to confirm it on the document page.
 - Distinguish what a document states from your interpretation ("The policy states..." vs "This suggests...").
 - Be concise.`;
 

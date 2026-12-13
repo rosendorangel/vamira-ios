@@ -21,11 +21,13 @@ export async function answerQuestion(ctx: AppContext, workspaceId: string, quest
   // Structured deadline rows are strong evidence for date questions ("what expires in 90 days?").
   if (DEADLINE_Q.test(question)) {
     const dl = (await ctx.db.query<any>(
-      `SELECT dl.due_date, dl.kind, dl.description, dl.page_no, d.id AS document_id, d.title FROM deadlines dl JOIN documents d ON d.id=dl.document_id
-       WHERE dl.workspace_id=$1 AND d.deleted_at IS NULL AND dl.status='open' ${opts.documentId ? 'AND d.id=$2' : ''} ORDER BY dl.due_date LIMIT 10`,
+      `SELECT dl.due_date, dl.kind, dl.description, dl.page_no, dl.status, dl.uncertainty, d.id AS document_id, d.title FROM deadlines dl JOIN documents d ON d.id=dl.document_id
+       WHERE dl.workspace_id=$1 AND d.deleted_at IS NULL AND dl.status IN ('open','unconfirmed') ${opts.documentId ? 'AND d.id=$2' : ''} ORDER BY dl.due_date LIMIT 10`,
       opts.documentId ? [workspaceId, opts.documentId] : [workspaceId])).rows;
     for (const d of dl) sources.push({ id: `S${sources.length + 1}`, documentId: d.document_id, title: d.title ?? 'Untitled', page: d.page_no ?? 1,
-      text: `Deadline (${d.kind}) on ${new Date(d.due_date).toISOString().slice(0, 10)}: ${d.description}` });
+      text: d.status === 'unconfirmed'
+        ? `UNCONFIRMED deadline (${d.kind}), not yet confirmed by the user: ${d.uncertainty ?? ''} Vamira's reading: ${new Date(d.due_date).toISOString().slice(0, 10)}: ${d.description}`
+        : `Deadline (${d.kind}) on ${new Date(d.due_date).toISOString().slice(0, 10)}: ${d.description}` });
   }
 
   let provider = await providerFor(ctx, workspaceId);

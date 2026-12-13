@@ -144,6 +144,12 @@ CREATE TABLE IF NOT EXISTS deadlines (
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','dismissed'))
 );
 
+-- Migration (2026-12-13): dates Vamira could not confirm (ambiguous like 04/05, or inferred) are stored
+-- as 'unconfirmed' and stay out of reminders and the calendar until the user confirms or corrects them.
+ALTER TABLE deadlines ADD COLUMN IF NOT EXISTS uncertainty text;
+ALTER TABLE deadlines DROP CONSTRAINT IF EXISTS deadlines_status_check;
+ALTER TABLE deadlines ADD CONSTRAINT deadlines_status_check CHECK (status IN ('open','done','dismissed','unconfirmed'));
+
 CREATE TABLE IF NOT EXISTS jobs (
   id uuid PRIMARY KEY,
   workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
