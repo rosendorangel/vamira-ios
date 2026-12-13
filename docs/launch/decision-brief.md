@@ -20,10 +20,10 @@ Reasoning (inferred): the household case gives a weekly trigger and a sharp cost
 
 ## Top risks
 
-1. **Commodity risk.** BuroBrain (5 free scans a month, phone apps), Clerkly (free, $12 and $35 a month, multiple entities), Filex AI, KnowDoc, and Gemini inside Google Drive all cover parts of the loop (documented). Cheapest disproof test: five interviews per segment asking about the last paperwork problem, before showing Vamira, and a landing page test with two messages ("explains letters" vs "shows you where it says so").
+1. **Commodity risk.** BuroBrain (live on iOS and Android; 5 free documents a month, Individual from $10.99, Family from $19.99), Clerkly (waitlist only; free, $12 and $35 a month, multiple entities), Filex AI, KnowDoc, and Gemini inside Google Drive all cover parts of the loop (documented). Cheapest disproof test: five interviews per segment asking about the last paperwork problem, before showing Vamira, and a landing page test with two messages ("explains letters" vs "shows you where it says so").
 2. **Availability risk.** Vamira runs on Ro's computer; competitors are in app stores (observed / documented). No beta is possible without hosting (VAM-006) and paid AI (VAM-003).
 3. **Trust risk.** Phone OCR can invent digits on a blurry photo (observed, VAM-007). A wrong amount stated confidently would destroy the "provably right" position.
-4. **Dead funnel.** The site's only CTA currently loses every request (VAM-001, observed in code and DNS notes).
+4. ~~Dead funnel~~: fixed by Ro in session 2 (hello@vamira.app now forwards).
 
 ## Three priorities
 
@@ -40,4 +40,4 @@ Reasoning (inferred): the household case gives a weekly trigger and a sharp cost
 
 ## Owner decisions needed
 
-1. Inbox for hello@vamira.app (VAM-001). 2. Gemini billing before real documents (VAM-003). 3. Budget ceiling for a hosted beta (VAM-006).
+1. Gemini billing before real documents (VAM-003). 2. Budget ceiling for a hosted beta (VAM-006).

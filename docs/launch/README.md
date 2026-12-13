@@ -7,6 +7,7 @@ The persistent record for taking Vamira from MVP to launch. Start with [STATUS.m
 | [STATUS.md](STATUS.md) | Branch, verdicts, pending approvals, reproduction commands, next task |
 | [decision-brief.md](decision-brief.md) | Verdict, primary user, value proposition, risks, priorities, cuts |
 | [evidence-register.md](evidence-register.md) | Capability map, scenario results, screens, competitor scan, research |
+| [competitor-comparison.md](competitor-comparison.md) | Six-task comparison with BuroBrain, Clerkly, Google Drive |
 | [backlog.md](backlog.md) | Prioritized backlog with acceptance tests |
 | [implementation-log.md](implementation-log.md) | What changed each session, how it was verified, rollback |
 | `evidence/` | JSON reports from live runs and screenshots (synthetic data only) |

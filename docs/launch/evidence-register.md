@@ -13,13 +13,13 @@ _2026-12-13, session 1. Findings link to code, tests, reports or screenshots. Re
 | Workspace separation (search, answers, deadlines) | Works | B1-B4; `server/test/isolation.test.ts` |
 | No invented deadline on a paid receipt | Works live | C1-C2 |
 | Unclear dates held for confirmation | **Fixed this session** | D1-D4, E3 (baseline failed) |
-| Blurry amounts | **Fails** | D5, VAM-007 |
+| Blurry amounts | **Mitigated (session 2)**: flagged and qualified, still read as $27.67 | D5, D6, A8; VAM-007 |
 | Duplicate import | Works (exact bytes only; a re-photographed letter is a new document) | E1-E2 |
 | Corrections survive reprocess and reach search | **Fixed this session** | E4-E5 (E4 failed at baseline) |
 | Delete removes from answers, deadlines and calendar | Works | E6 |
 | Abstains on unsupported questions | Works | F1 |
-| Calendar feed | Partial: per user, mixes workspaces | VAM-004 |
-| Website early-access CTA | **Broken destination** | VAM-001, `site/main.js:168` |
+| Calendar feed | Works, one feed per workspace (session 2) | B5; `calendar.test.ts` |
+| Website early-access CTA | Works: hello@vamira.app forwards to Ro (session 2) | VAM-001 |
 | Hosted app, beta, TestFlight | Missing | STATUS |
 | Phone camera, interruption, Safari Home Screen | Unverified this session | Needs Ro's iPhone (VAM-011) |
 
@@ -32,6 +32,7 @@ _2026-12-13, session 1. Findings link to code, tests, reports or screenshots. Re
 |---|---|---|---|
 | Baseline, before changes | Gemini 3.5 Flash-Lite | 18/24 | `evidence/reference-live-baseline.json` |
 | After VAM-002 | Gemini 3.5 Flash-Lite | 24/25 (D5 added) | `evidence/reference-live-after.json` |
+| Session 2 | Gemini 3.5 Flash-Lite | 28/28 (A8, B5, D6 added) | `evidence/reference-live-session2.json` |
 | CI | Offline rule engine | All product-logic checks | `server/test/reference.test.ts` |
 
 Small synthetic sample: directional only, not evidence of real-world reliability.
@@ -53,7 +54,7 @@ Small synthetic sample: directional only, not evidence of real-world reliability
 | Paperless-ngx + paperless-gpt / paperless-ai | Self-hosted, open source | Archive, OCR, LLM tagging and chat for technical users | Free, self-hosted | [paperless-gpt](https://github.com/icereed/paperless-gpt) |
 | Doing nothing / searching email | Substitute | The default for most people | Free | |
 
-Not yet compared hands-on. Undocumented features are unknown, not absent. Next pass: the same six tasks (capture a letter, find it without the name, verify a date against the page, correct a mistake, separate business from personal, export and leave) across BuroBrain, Clerkly and Drive.
+Six-task comparison: [competitor-comparison.md](competitor-comparison.md). Not yet compared hands-on. Undocumented features are unknown, not absent. Next pass: the same six tasks (capture a letter, find it without the name, verify a date against the page, correct a mistake, separate business from personal, export and leave) across BuroBrain, Clerkly and Drive.
 
 **Where Vamira can differentiate (inferred):** page-level evidence the user can open; holding unclear facts for confirmation; strict personal/business separation; a self-hosted option. **Match:** free tier, phone capture, deadline reminders. **Skip for now:** email intake, family sharing.
 

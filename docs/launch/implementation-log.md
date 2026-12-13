@@ -43,3 +43,17 @@
 | Independent review | Not done. All reviews this session were self-performed. |
 
 **Unresolved defects.** VAM-007 (OCR reads blurry `$2?.6?` as `$27.67` at 94% page confidence; word confidence does not separate it from clean text, so it cannot be detected from text alone). AI summaries can still repeat an unconfirmed date in prose (VAM-008).
+
+## Session 2 (2026-12-13): blurry photos (VAM-007), workspace calendars (VAM-004)
+
+**Blurry photos.** OCR read a blurry `$2?.6?` as `$27.67` with 94% page confidence, and Tesseract's word confidences did not separate it from clean text (clean `$148.20` scored 50). Text alone cannot catch this, so Vamira now measures the photo itself: the 99.5th percentile of the absolute Laplacian on a 1200 px grayscale copy (`server/src/ingest/image.ts`, `sharpness()`). On synthetic renders: crisp pages 211 to 243, 1.2 px blur 76 to 80, 0.8 px blur 129, a 700 px photo upscaled 141. Threshold 110. **Limit:** calibrated on synthetic photos only; real phone photos (noise, lighting) must be checked before trusting it (VAM-011).
+
+Behaviour: blurry pages send the document to review with a plain reason; amount and date fields on them show "Blurry photo, check the image"; deadlines from them are unconfirmed; retrieved chunks from them are labelled LOW-QUALITY PHOTO and the answer prompt makes the model say so. Live answer after: "You owe a balance of $27.67 ... read from a blurry photo and should be checked against the original."
+
+**Workspace calendars.** `calendar_feeds` gains `workspace_id`; the endpoints take `?workspace=`; the feed is named "Vamira · <workspace>". Legacy rows (no workspace) keep serving all workspaces until the user turns them off in Settings, so no existing subscription breaks.
+
+**Files:** `server/src/ingest/{image,extract,pdfocr}.ts`, `server/src/jobs/process.ts`, `server/src/search/chat.ts`, `server/src/ai/prompts.ts`, `server/src/routes/{calendar,workspace}.ts`, `server/src/db/schema.sql`, `web/src/pages/{DocumentDetail,Settings}.tsx`, `web/src/styles.css`, tests `blur.test.ts`, `calendar.test.ts`, reference checks A8, B5, D6.
+
+**Migrations:** `document_pages.sharpness` (nullable; old pages are simply not flagged); `calendar_feeds.workspace_id` plus unique index on (user, workspace), primary key on user dropped. Rollback: revert; legacy rows still work with old code, but per-workspace rows would then each act as an all-workspace feed, so delete rows with a workspace_id first.
+
+**Verification:** typecheck clean; 57/57 tests; reference scenario 28/28 live with Gemini 3.5 Flash-Lite (`evidence/reference-live-session2.json`, run cost about $0.009); screenshots `evidence/screens/*-doc-d-blurry.png`, `*-settings-calendar.png` at 390 and 1440 px with no horizontal overflow. Self-reviewed only.

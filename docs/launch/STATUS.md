@@ -1,6 +1,6 @@
 # Vamira launch status
 
-_Last updated: 2026-12-13 (session 1). Read this first when resuming._
+_Last updated: 2026-12-13 (session 2). Read this first when resuming._
 
 ## Where things are
 
@@ -18,8 +18,8 @@ _Last updated: 2026-12-13 (session 1). Read this first when resuming._
 
 | Milestone | Verdict | Strongest evidence | What blocks it |
 |---|---|---|---|
-| Local demonstration | **Conditional go** (owner and synthetic documents only) | Reference scenario 24/25 live with Gemini (`evidence/reference-live-after.json`); 54/54 automated tests | VAM-007 blurry digits; app runs only on a dev machine |
-| Private beta | **No-go** | | Early-access route goes nowhere (VAM-001), no hosted build, Gemini free tier forbids real documents (VAM-003), no feedback channel, no restore rehearsal |
+| Local demonstration | **Conditional go** (owner and synthetic documents only) | Reference scenario 28/28 live with Gemini (`evidence/reference-live-session2.json`); 57/57 automated tests | App runs only on a dev machine; blur threshold calibrated on synthetic photos only |
+| Private beta | **No-go** | | No hosted build, Gemini free tier forbids real documents (VAM-003), no feedback channel, no restore rehearsal |
 | Production / public | **No-go** | | All of the above plus privacy policy, terms, monitoring, backups |
 
 ## Completed this session
@@ -31,11 +31,18 @@ _Last updated: 2026-12-13 (session 1). Read this first when resuming._
 5. Fixed phone layout defects found while inspecting: Home overflowed horizontally at 390 px; the document viewer pinned over the details on phones; Tasks rows truncated titles at 320 px.
 6. First competitor scan and decision brief (`decision-brief.md`, `evidence-register.md`).
 
+## Completed in session 2
+
+1. VAM-001 closed by Ro: hello@vamira.app forwards to Ro's inbox (Cloudflare rule active).
+2. VAM-007 mitigated: photo sharpness measured per page; blurry pages go to review, amounts and dates show "Blurry photo, check the image", their deadlines are unconfirmed, and answers say the number came from a blurry photo.
+3. VAM-004 done: one calendar feed per workspace; old combined links keep working until turned off in Settings.
+4. VAM-008 mitigated: summary warns when it may repeat a misread number or an unconfirmed date.
+5. Six-task competitor comparison (`competitor-comparison.md`): BuroBrain is the direct, live rival; Clerkly is waitlist-only.
+
 ## Pending owner decisions (only Ro can do these)
 
-1. **VAM-001: choose the inbox for hello@vamira.app.** The site's only call to action ("Request early access") opens an email to this address, and Cloudflare Email Routing has no destination yet, so every request is lost today. One step: tell Claude which inbox, then click Cloudflare's verification email.
-2. **VAM-003: Gemini billing** (about $1 a month at current volumes) before any real document. Needs your approval; costs money.
-3. Review and merge the session-1 PR.
+1. **VAM-003: Gemini billing** (about $1 a month at current volumes) before any real document. Needs your approval; costs money.
+2. Review and merge PR 6 (sessions 1 and 2).
 
 ## Reproduce
 
@@ -51,4 +58,4 @@ GEMINI_API_KEY=... npm run scenario:live --workspace server
 
 ## Next executable task
 
-VAM-004 "Workspace-scoped calendar feeds" or VAM-007 mitigation (show the source crop next to every extracted amount and date, and flag amounts on low-quality photos). Then the first expert walkthrough of capture on a real phone (needs Ro's iPhone: Tailscale + Home Screen app).
+VAM-005 (state the 60-page limit before upload) and VAM-010 (grow the labeled corpus to 30 documents / 50 questions with a held-out set). Then hands-on BuroBrain comparison and blur calibration on real phone photos, both of which need a phone (VAM-011).
