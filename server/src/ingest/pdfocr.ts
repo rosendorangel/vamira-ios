@@ -28,7 +28,7 @@ export async function ocrScannedPdfPages(buf: Buffer, pages: PageText[]): Promis
     });
     const enhanced = await enhanceScan(Buffer.from(img));
     const o = await ocrImage(enhanced.image);
-    out[p.page - 1] = { page: p.page, text: o.text, engine: 'tesseract-local-pdf', confidence: o.confidence };
+    out[p.page - 1] = { page: p.page, text: o.text, engine: 'tesseract-local-pdf', confidence: o.confidence, sharpness: enhanced.sharpness };
     done++;
   }
   return { pages: out, skipped: todo.length - done };

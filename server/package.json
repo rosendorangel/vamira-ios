@@ -9,7 +9,8 @@
     "build": "tsc -p tsconfig.json --noEmit",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "seed": "tsx src/scripts/seed.ts"
+    "seed": "tsx src/scripts/seed.ts",
+    "scenario:live": "tsx src/scripts/reference-live.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

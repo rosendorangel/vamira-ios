@@ -144,6 +144,14 @@ CREATE TABLE IF NOT EXISTS deadlines (
   status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','dismissed'))
 );
 
+-- Migration (2026-12-13): dates Vamira could not confirm (ambiguous like 04/05, or inferred) are stored
+-- as 'unconfirmed' and stay out of reminders and the calendar until the user confirms or corrects them.
+ALTER TABLE deadlines ADD COLUMN IF NOT EXISTS uncertainty text;
+-- Migration (2026-12-13, session 2): photo sharpness per page, so blurry photos can be flagged.
+ALTER TABLE document_pages ADD COLUMN IF NOT EXISTS sharpness real;
+ALTER TABLE deadlines DROP CONSTRAINT IF EXISTS deadlines_status_check;
+ALTER TABLE deadlines ADD CONSTRAINT deadlines_status_check CHECK (status IN ('open','done','dismissed','unconfirmed'));
+
 CREATE TABLE IF NOT EXISTS jobs (
   id uuid PRIMARY KEY,
   workspace_id uuid NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
@@ -214,3 +222,9 @@ CREATE TABLE IF NOT EXISTS calendar_feeds (
   token_hash text NOT NULL UNIQUE,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Migration (2026-12-13, session 2): one calendar feed per workspace, so business deadlines never land in a
+-- personal calendar. Legacy rows (workspace_id NULL) keep serving every workspace until replaced or turned off.
+ALTER TABLE calendar_feeds ADD COLUMN IF NOT EXISTS workspace_id uuid REFERENCES workspaces(id) ON DELETE CASCADE;
+ALTER TABLE calendar_feeds DROP CONSTRAINT IF EXISTS calendar_feeds_pkey;
+CREATE UNIQUE INDEX IF NOT EXISTS calendar_feeds_user_ws ON calendar_feeds (user_id, workspace_id);

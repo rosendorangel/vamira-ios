@@ -3,7 +3,7 @@ import mammoth from 'mammoth';
 import ExcelJS from 'exceljs';
 import type { Kind } from './filetype.js';
 
-export interface PageText { page: number; text: string; engine: string; confidence: number | null }
+export interface PageText { page: number; text: string; engine: string; confidence: number | null; sharpness?: number | null }
 
 /** Text-layer extraction for born-digital formats (no OCR needed). */
 export async function extractBornDigital(kind: Kind, buf: Buffer): Promise<PageText[]> {

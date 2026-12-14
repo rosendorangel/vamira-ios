@@ -27,12 +27,35 @@ async function openImage(input: Buffer) {
   return sharp(input, { failOn: 'none' }).rotate();
 }
 
-export async function enhanceScan(input: Buffer): Promise<{ image: Buffer; width: number; height: number }> {
+/** Below this, a photo is treated as blurry: OCR can misread digits without lowering its confidence. */
+export const BLUR_THRESHOLD = 110;
+
+/**
+ * Sharpness of a page photo: the 99.5th percentile of the absolute Laplacian on a 1200 px wide
+ * grayscale copy. Crisp text edges score about 200-250; a soft or shaken photo scores under 110.
+ * Calibrated on synthetic renders (docs/launch/implementation-log.md); recalibrate on real phone photos.
+ */
+export async function sharpness(img: ReturnType<typeof sharp>): Promise<number> {
+  const { data, info } = await img.clone().grayscale().resize({ width: 1200 }).raw().toBuffer({ resolveWithObject: true });
+  const w = info.width, h = info.height, ch = info.channels;
+  const hist = new Uint32Array(1021);
+  let n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = (y * w + x) * ch;
+    hist[Math.abs(4 * data[i] - data[i - ch] - data[i + ch] - data[i - w * ch] - data[i + w * ch])]++; n++;
+  }
+  let want = Math.max(1, Math.floor(n * 0.005));
+  for (let v = 1020; v >= 0; v--) { want -= hist[v]; if (want <= 0) return v; }
+  return 0;
+}
+
+export async function enhanceScan(input: Buffer): Promise<{ image: Buffer; width: number; height: number; sharpness: number }> {
   let img = await openImage(input);
   try {
     const trimmed = await img.clone().trim({ threshold: 30 }).toBuffer({ resolveWithObject: true });
     if (trimmed.info.width > 200 && trimmed.info.height > 200) img = sharp(trimmed.data);
   } catch { /* trim can fail on uniform images; keep original */ }
+  const sharp_ = await sharpness(img);
   const out = await img
     .resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true })
     .grayscale()
@@ -40,5 +63,5 @@ export async function enhanceScan(input: Buffer): Promise<{ image: Buffer; width
     .sharpen({ sigma: 1 })
     .jpeg({ quality: 82, mozjpeg: true })
     .toBuffer({ resolveWithObject: true });
-  return { image: out.data, width: out.info.width, height: out.info.height };
+  return { image: out.data, width: out.info.width, height: out.info.height, sharpness: sharp_ };
 }
