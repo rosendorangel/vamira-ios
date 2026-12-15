@@ -15,7 +15,12 @@
     <title>Vamira</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Replaced by the app as soon as it starts. If this stays on screen, the app's script did not load. -->
+      <p style="font: 16px -apple-system, system-ui, sans-serif; color: #666; text-align: center; padding: 30vh 24px 0">
+        Loading Vamira…<br /><small>If this stays here, pull down to refresh.</small>
+      </p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

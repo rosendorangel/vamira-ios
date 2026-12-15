@@ -32,6 +32,12 @@ Phone cameras only work on secure (https) pages, so the simplest way is **Tailsc
 
 Only devices signed in to your Tailscale account can open it. Your computer needs to be on and awake.
 
+**If the iPhone shows a blank screen:**
+1. On the computer, open the same `https://...ts.net` address in Edge or Chrome. If it fails there too, run `tailscale serve status`; it should show `proxy http://127.0.0.1:8787`. If not, run `tailscale serve --bg 8787` again.
+2. On the iPhone, open the Tailscale app and check it says **Connected**.
+3. Clear Safari's saved copy of the old page: **Settings > Apps > Safari > Advanced > Website Data**, search `ts.net`, swipe to delete. If you added Vamira to the Home Screen, delete that icon and add it again after the page loads in Safari.
+4. If the page shows "Loading Vamira..." and stays there, the app's script did not load. Rebuild with `docker compose up -d --build` and refresh.
+
 **Deadline reminders on your phone:** open Vamira through the Tailscale address, go to **Settings > Deadlines in your calendar**, tap **Create calendar link**, then **Add to Apple Calendar**. Expiries and renewals then appear in your calendar with reminders.
 
 ## Everyday commands
