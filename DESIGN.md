@@ -17,7 +17,7 @@ A letter arrives, gets read, is sorted into the right slot and is stamped with t
 | Evergreen | `#1f5f4f` | Site: the action and the big fields. App: data only (confidence, deadline stamps, citations) |
 | Mint | `#c3edce` | Personal workspace, the hero postmark, the footer |
 | Pink | `#f8c7c9` | Business workspace |
-| Mark | Evergreen circle with a white V | `web/public/icon.svg`, `site/icon.svg`, `BrandMark` in `web/src/components/ui.tsx` |
+| Mark | "Marked page" (F1): evergreen disc with a bookmark ribbon cut in; mint on dark; small cut below 48 px. Source set: project files `vamira-logo/F1 production/` | `web/public/icon.svg`, `site/icon.svg`, `BrandMark` in `web/src/components/ui.tsx` |
 
 ## Website (Persuade)
 

@@ -63,12 +63,14 @@ export function DateChip({ date }: { date: string }) {
   return <div className="date-chip"><div className="m">{d.toLocaleString(undefined, { month: 'short' })}</div><div className="d num">{d.getDate()}</div></div>;
 }
 
-/** The Vamira mark: a postmark-round evergreen stamp with the V knocked out. */
+/** The Vamira mark ("Marked page"): an evergreen disc with a bookmark ribbon cut in.
+ *  Below 48 px it uses the small-size cut (wider ribbon, deeper notch) so the fork stays visible. */
+const MARK_MAIN = 'M135.2 8.22A120 120 0 1 0 180.8 20.24L180.8 176L158 143.44L135.2 176Z';
+const MARK_SMALL = 'M126.8 8.01A120 120 0 1 0 189.2 24.78L189.2 180L158 125.96L126.8 180Z';
 export function BrandMark({ size = 26 }: { size?: number }) {
   return (
-    <svg className="brand-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <circle cx="32" cy="32" r="32" fill="#1f5f4f" />
-      <path d="M17 20h7.5L32 40.5 39.5 20H47L35.5 46h-7z" fill="#fff" />
+    <svg className="brand-mark" width={size} height={size} viewBox="0 0 256 256" aria-hidden="true">
+      <path d={size <= 48 ? MARK_SMALL : MARK_MAIN} />
     </svg>
   );
 }
