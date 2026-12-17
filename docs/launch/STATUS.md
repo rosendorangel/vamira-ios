@@ -42,7 +42,7 @@ _Last updated: 2026-12-13 (session 2). Read this first when resuming._
 ## Pending owner decisions (only Ro can do these)
 
 1. **VAM-003: Gemini billing** (about $1 a month at current volumes) before any real document. Needs your approval; costs money.
-2. Review and merge PR 6 (sessions 1 and 2).
+2. ~~Review and merge PR 6 (sessions 1 and 2).~~ Merged 2026-12-14.
 
 ## Reproduce
 

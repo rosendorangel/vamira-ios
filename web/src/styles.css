@@ -100,7 +100,8 @@ h1, h2, h3 { text-wrap: balance; }
   display: flex; flex-direction: column; gap: 4px; background: var(--bg);
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 14px; font-weight: 650; letter-spacing: -0.02em; font-size: 17px; }
-.brand-mark { width: 26px; height: 26px; flex: none; display: block; }
+.brand-mark { width: 26px; height: 26px; flex: none; display: block; fill: #1f5f4f; }
+:root[data-theme="dark"] .brand-mark { fill: #c3edce; }
 .ws-wrap { position: relative; margin: 0 4px 12px; }
 .ws-wrap .ws-dot { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .ws-wrap .select.ws-switch { padding-left: 30px; }
