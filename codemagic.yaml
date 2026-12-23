@@ -29,6 +29,11 @@ workflows:
           BUILD=$(date -u +%Y%m%d%H%M)
           sed -i '' "s/CURRENT_PROJECT_VERSION = 1;/CURRENT_PROJECT_VERSION = $BUILD;/g" ios/App/App.xcodeproj/project.pbxproj
           sed -i '' "s/MARKETING_VERSION = 1.0;/MARKETING_VERSION = 2.0;/g" ios/App/App.xcodeproj/project.pbxproj
+      - name: Vamira app icon (replaces the Capacitor default)
+        script: |
+          # One 1024 px, no-alpha PNG fills every slot in the generated icon set.
+          ICONSET=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          for f in "$ICONSET"/*.png; do cp resources/app-icon-1024.png "$f"; done
       - name: Sync web assets and Swift packages
         script: npx cap sync ios
       - name: Set up code signing
