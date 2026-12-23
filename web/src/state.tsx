@@ -1,10 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, type Workspace } from './api';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { api, ApiError, type Workspace } from './api';
+import { I } from './icons';
 
 interface User { id: string; email: string; name: string; mfaEnabled: boolean }
+interface ToastAction { label: string; run: () => void }
 interface Ctx {
   user: User | null; workspaces: Workspace[]; ws: Workspace | null; loading: boolean; mfaPending: boolean;
-  setWorkspace(id: string): void; refresh(): Promise<void>; toast(msg: string): void;
+  /** Set when the server could not be reached at start-up. This is not the same as being signed out. */
+  bootError: Error | null;
+  setWorkspace(id: string): void; refresh(): Promise<void>; toast(msg: string, action?: ToastAction): void;
   system: any;
 }
 const AppCtx = createContext<Ctx>(null as any);
@@ -20,37 +24,82 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return fromUrl ?? localStorage.getItem('vamira.ws');
   });
   const [loading, setLoading] = useState(true);
+  const [bootError, setBootError] = useState<Error | null>(null);
   const [mfaPending, setMfaPending] = useState(false);
-  const [toastMsg, setToast] = useState<string | null>(null);
+  const [toastMsg, setToast] = useState<{ msg: string; action?: ToastAction } | null>(null);
+  const toastTimer = useRef(0);
   const [system, setSystem] = useState<any>(null);
 
   const refresh = useCallback(async () => {
-    const me = await api.get('/api/auth/me').catch(() => ({ user: null }));
-    setUser(me.user); setMfaPending(!!me.mfaPending); setWorkspaces(me.workspaces ?? []);
-    if (me.user) setSystem(await api.get('/api/system').catch(() => null));
+    try {
+      const me = await api.get('/api/auth/me');
+      setBootError(null);
+      setUser(me.user); setMfaPending(!!me.mfaPending); setWorkspaces(me.workspaces ?? []);
+      if (me.user) setSystem(await api.get('/api/system').catch(() => null));
+    } catch (e: any) { setBootError(e); }
     setLoading(false);
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { const on = () => void refresh(); window.addEventListener('vamira:signed-out', on); return () => window.removeEventListener('vamira:signed-out', on); }, [refresh]);
 
   const ws = workspaces.find((w) => w.id === wsId) ?? workspaces.find((w) => w.kind === 'personal') ?? workspaces[0] ?? null;
   const setWorkspace = (id: string) => { localStorage.setItem('vamira.ws', id); setWsId(id); };
-  const toast = (m: string) => { setToast(m); window.setTimeout(() => setToast(null), 2600); };
+  const hideAfter = (ms: number) => { window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(null), ms); };
+  const toast = (msg: string, action?: ToastAction) => { setToast({ msg, action }); hideAfter(action ? 8000 : 4000); };
 
   return (
-    <AppCtx.Provider value={{ user, workspaces, ws, loading, mfaPending, setWorkspace, refresh, toast, system }}>
+    <AppCtx.Provider value={{ user, workspaces, ws, loading, bootError, mfaPending, setWorkspace, refresh, toast, system }}>
       {children}
-      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+      {/* Always mounted, so screen readers announce every message. */}
+      <div className="toast-region" role="status">
+        {toastMsg && <div className="toast" onMouseEnter={() => window.clearTimeout(toastTimer.current)} onMouseLeave={() => hideAfter(3000)} onFocus={() => window.clearTimeout(toastTimer.current)}>
+          <span>{toastMsg.msg}</span>
+          {toastMsg.action && <button onClick={() => { toastMsg.action!.run(); setToast(null); }}>{toastMsg.action.label}</button>}
+          <button className="x" aria-label="Dismiss message" onClick={() => setToast(null)}><I.x width={14} height={14} aria-hidden="true" /></button>
+        </div>}
+      </div>
     </AppCtx.Provider>
   );
 }
+
+/**
+ * Loads one URL and keeps "loading", "failed" and "loaded" apart.
+ * - `data` belongs to the current URL only. `previous` is the last answer for any URL (useful while filters change).
+ * - A failed refresh keeps the data already on screen and sets `error`.
+ */
+export function useResource<T = any>(url: string) {
+  const [state, setState] = useState<{ url: string; data: T | null; error: Error | null } | null>(null);
+  const [previous, setPrevious] = useState<T | null>(null);
+  const live = useRef(url);
+  const seq = useRef({ sent: 0, applied: 0 });
+  const reload = useCallback(async () => {
+    const n = ++seq.current.sent;
+    const isOld = () => live.current !== url || n < seq.current.applied;
+    try {
+      const data = await api.get<T>(url);
+      if (isOld()) return;
+      seq.current.applied = n; setState({ url, data, error: null }); setPrevious(data);
+    } catch (e: any) {
+      if (isOld()) return;
+      seq.current.applied = n; setState((s) => ({ url, data: s?.url === url ? s.data : null, error: e }));
+    }
+  }, [url]);
+  useEffect(() => { live.current = url; void reload(); }, [url, reload]);
+  const now = state?.url === url ? state : null;
+  return { data: now?.data ?? null, previous, error: now?.error ?? null, loading: !now, reload };
+}
+export const isNotFound = (e: Error | null) => e instanceof ApiError && e.status === 404;
 
 /** Poll while a condition holds (used for documents that are still processing). */
 export function usePoll(fn: () => void, active: boolean, ms = 2000) {
   useEffect(() => { if (!active) return; const t = setInterval(fn, ms); return () => clearInterval(t); }, [active, fn, ms]);
 }
 
+const savedTheme = () => localStorage.getItem('vamira.theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+/** Called before the first render, so a dark-theme user never sees a light flash. */
+export const applyTheme = () => { document.documentElement.dataset.theme = savedTheme(); };
 export function useTheme() {
-  const [theme, setTheme] = useState<string>(() => localStorage.getItem('vamira.theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('vamira.theme', theme); }, [theme]);
-  return [theme, () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))] as const;
+  const [theme, setTheme] = useState<string>(savedTheme);
+  const toggle = () => { const t = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('vamira.theme', t); setTheme(t); applyTheme(); };
+  return [theme, toggle] as const;
 }

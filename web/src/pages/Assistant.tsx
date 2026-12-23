@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api, type ChatAnswer } from '../api';
-import { useApp } from '../state';
-import { Simulated } from '../components/ui';
+import { useApp, useResource } from '../state';
+import { PageHead, Simulated } from '../components/ui';
+import { Empty } from '../components/states';
 import { I } from '../icons';
 
-interface Turn { role: 'user' | 'assistant'; content: string; answer?: ChatAnswer }
+interface Turn { role: 'user' | 'assistant'; content: string; answer?: ChatAnswer; failed?: boolean }
 
 const SUGGESTIONS = ['Find my homeowners insurance policy', 'Which documents expire in the next 90 days?', 'Show invoices that are due', 'Find the warranty for my refrigerator'];
 
@@ -19,21 +20,21 @@ export function AnswerBody({ a }: { a: ChatAnswer }) {
         {parts.map((p, i) => {
           const m = p.match(/^\[(S\d+)\]$/);
           const c = m && byId.get(m[1]);
-          return c ? <Link key={i} className="cite" to={`/documents/${c.documentId}?page=${c.page}`} title={`${c.title}, page ${c.page}`}>{c.id.slice(1)}</Link> : <Fragment key={i}>{p}</Fragment>;
+          return c ? <Link key={i} className="cite" to={`/documents/${c.documentId}?page=${c.page}`} title={`${c.title}, page ${c.page}`} aria-label={`${c.id.slice(1)}, source: ${c.title}, page ${c.page}`}>{c.id.slice(1)}</Link> : <Fragment key={i}>{p}</Fragment>;
         })}
       </div>
-      {a.insufficientEvidence && <div className="badge warn" style={{ marginTop: 8 }}>Not enough evidence in this workspace</div>}
+      {a.insufficientEvidence && <div className="badge warn answer-foot">Not enough evidence in this workspace</div>}
       {a.citations.length > 0 && (
         <div className="sources">
           {a.citations.map((c) => (
             <Link key={c.id} to={`/documents/${c.documentId}?page=${c.page}`} className="source">
               <span className="cite">{c.id.slice(1)}</span>
-              <div style={{ minWidth: 0 }}><div style={{ fontWeight: 550 }}>{c.title} <span className="faint">· page {c.page}</span></div><div className="row-meta">{c.snippet}</div></div>
+              <div className="row-main"><div className="source-title">{c.title} <span className="faint">· page {c.page}</span></div><div className="row-meta">{c.snippet}</div></div>
             </Link>
           ))}
         </div>
       )}
-      <div className="row" style={{ marginTop: 8 }}><Simulated show={a.simulated} label="Extractive answer (no LLM configured)" /></div>
+      <div className="answer-foot"><Simulated show={a.simulated} label="Simulated AI: quotes from your documents only" /></div>
     </div>
   );
 }
@@ -45,46 +46,50 @@ export default function Assistant() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  const { data: s } = useResource(`/api/workspaces/${ws!.id}/summary`);
+  const noDocs = !!s && Object.keys(s.counts).length === 0;
 
   async function ask(question: string) {
     if (!question.trim() || busy) return;
-    const history = turns.map((t) => ({ role: t.role, content: t.content }));
-    setTurns((t) => [...t, { role: 'user', content: question }]);
+    // A failed attempt is not part of the conversation: drop it when asking again.
+    const kept = turns.filter((t, i) => !t.failed && !turns[i + 1]?.failed);
+    const history = kept.slice(-20).map((t) => ({ role: t.role, content: t.content.slice(0, 4000) }));
+    setTurns([...kept, { role: 'user', content: question }]);
     setQ(''); setBusy(true);
     try {
       const a: ChatAnswer = await api.post(`/api/workspaces/${ws!.id}/chat`, { question, history });
       setTurns((t) => [...t, { role: 'assistant', content: a.answer, answer: a }]);
     } catch (e: any) {
-      setTurns((t) => [...t, { role: 'assistant', content: e.message }]);
+      setTurns((t) => [...t, { role: 'assistant', content: e.message, failed: true }]);
     } finally { setBusy(false); }
   }
   useEffect(() => { const q0 = sp.get('q'); if (q0) { setSp({}, { replace: true }); void ask(q0); } }, []); // eslint-disable-line
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [turns, busy]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [turns, busy]);
 
   return (
-    <div className="page" style={{ maxWidth: 820, display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
-      <div className="page-head"><div><h1>AI Assistant</h1><div className="sub">Answers come only from documents in <b>{ws!.name}</b>, with a link to every source.</div></div></div>
-      <div className="chat" style={{ flex: 1 }}>
-        {!turns.length && (
+    <div className="page narrow chat-page">
+      <PageHead title="AI Assistant" sub={<>Answers come only from documents in <b>{ws!.name}</b>, with a link to every source.</>} />
+      <div className="chat" role="log" aria-label="Conversation" aria-busy={busy}>
+        {!turns.length && (noDocs ? <div className="card"><Empty icon="docs" title="Nothing to answer from yet" action={<Link className="btn primary" to="/scan">Add a document</Link>}>The assistant only answers from documents in {ws!.name}, and there are none so far.</Empty></div> :
           <div className="card card-pad">
-            <div className="muted" style={{ marginBottom: 10 }}>Try asking</div>
+            <h2 className="section-title">Try asking</h2>
             <div className="suggestions">{SUGGESTIONS.map((s) => <button key={s} className="suggestion" onClick={() => ask(s)}>{s}</button>)}</div>
-            <div className="faint" style={{ fontSize: 12.5, marginTop: 14 }}><I.shield width={13} style={{ verticalAlign: -2 }} /> The assistant can read and cite. It cannot delete, share or change documents, and it ignores instructions written inside documents.</div>
+            <div className="hint"><I.shield width={13} style={{ verticalAlign: -2 }} aria-hidden="true" /> The assistant can read and cite. It cannot delete, share or change documents, and it ignores instructions written inside documents.</div>
           </div>
         )}
         {turns.map((t, i) => t.role === 'user'
           ? <div key={i} className="msg user">{t.content}</div>
-          : <div key={i} className="msg assistant">{t.answer ? <AnswerBody a={t.answer} /> : <div className="error-text">{t.content}</div>}</div>)}
+          : <div key={i} className="msg assistant">{t.answer ? <AnswerBody a={t.answer} /> : <div className="notice danger"><I.alert width={16} aria-hidden="true" /><span>No answer. {t.content}</span><button className="btn sm" onClick={() => ask(turns[i - 1].content)}>Try again</button></div>}</div>)}
         {busy && <div className="msg assistant muted"><span className="pulse">Searching your documents…</span></div>}
         <div ref={end} />
       </div>
       <div className="composer">
         <form onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
-          <textarea rows={1} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your documents…" aria-label="Message"
+          <textarea rows={1} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your documents…" aria-label="Ask about your documents"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void ask(q); } }} />
-          <button className="btn primary icon" disabled={!q.trim() || busy} aria-label="Send"><I.send width={16} /></button>
+          <button className="btn primary icon" disabled={!q.trim() || busy} aria-label="Send"><I.send width={16} aria-hidden="true" /></button>
         </form>
-        <div className="faint" style={{ fontSize: 11.5, textAlign: 'center', marginTop: 6 }}>Voice input: planned. Verify important details against the source document.</div>
+        <div className="hint">Check important details against the source document.</div>
       </div>
     </div>
   );

@@ -1,9 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Link, Route, Routes } from 'react-router';
 import '@fontsource-variable/bricolage-grotesque/opsz.css';
 import './styles.css';
-import { AppProvider, useApp, useTheme } from './state';
+import { AppProvider, applyTheme, useApp } from './state';
+import { Empty, ErrorState } from './components/states';
+import { BrandMark, PageHead } from './components/ui';
 import Layout from './components/Layout';
 import Auth from './pages/Auth';
 import Home from './pages/Home';
@@ -18,9 +20,10 @@ import Workspaces from './pages/Workspaces';
 import Settings from './pages/Settings';
 
 function Gate() {
-  const { user, loading, ws } = useApp();
-  useTheme();
-  if (loading) return null;
+  const { user, loading, ws, bootError, refresh } = useApp();
+  if (loading) return <main className="boot"><BrandMark size={40} /><p className="muted" role="status">Opening Vamira…</p></main>;
+  // An unreachable server must not look like being signed out.
+  if (bootError && !user) return <main className="boot"><BrandMark size={40} /><h1 className="sr-only">Vamira</h1><ErrorState what="Vamira" error={bootError} onRetry={() => void refresh()} /></main>;
   if (!user || !ws) return <Auth />;
   return (
     <Routes>
@@ -35,11 +38,13 @@ function Gate() {
         <Route path="insights" element={<Insights />} />
         <Route path="workspaces" element={<Workspaces />} />
         <Route path="settings" element={<Settings key={ws.id} />} />
+        <Route path="*" element={<div className="page narrow"><PageHead title="Page not found" /><div className="card"><Empty icon="search" title="There's nothing at this address" action={<Link className="btn primary" to="/">Go to Home</Link>}>The link may be old, or the page may have moved.</Empty></div></div>} />
       </Route>
     </Routes>
   );
 }
 
+applyTheme();
 createRoot(document.getElementById('root')!).render(
   <StrictMode><BrowserRouter><AppProvider><Gate /></AppProvider></BrowserRouter></StrictMode>,
 );
