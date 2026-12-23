@@ -1,106 +1,99 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { api, type Doc } from '../api';
-import { useApp, usePoll } from '../state';
-import { DocRow, Empty, DateChip, daysUntil, relTime, Simulated } from '../components/ui';
+import type { Doc } from '../api';
+import { useApp, usePoll, useResource } from '../state';
+import { DeadlineRow, DocRow, PageHead, Simulated, type Deadline } from '../components/ui';
+import { Empty, ErrorState, SkeletonList, StaleNotice } from '../components/states';
 import { I } from '../icons';
+import { daysUntil, plural } from '../lib/format';
 
-const ACTION_LABEL: Record<string, string> = {
-  'document.upload': 'Uploaded a document', 'document.update': 'Edited document details', 'document.approve': 'Approved a classification',
-  'document.reprocess': 'Reprocessed a document', 'document.trash': 'Moved a document to Trash', 'assistant.query': 'Asked the assistant',
-  'document.download': 'Downloaded a document', 'document.duplicate_upload': 'Uploaded a duplicate (merged)', 'workspace.export': 'Exported the library',
-};
-
+/** Home answers one question: does anything need me? Everything else is one tap away. */
 export default function Home() {
   const { ws, system } = useApp();
   const nav = useNavigate();
   const [q, setQ] = useState('');
-  const [s, setS] = useState<any>(null);
-  const load = useCallback(() => { void api.get(`/api/workspaces/${ws!.id}/summary`).then(setS); }, [ws]);
-  useEffect(load, [load]);
-  usePoll(load, !!s?.recent?.some((d: Doc) => d.status === 'processing'));
+  const summary = useResource(`/api/workspaces/${ws!.id}/summary`);
+  // The summary leaves out anything more than a week overdue and stops at six. Home says "nothing needs you", so it counts from the full list.
+  const dates = useResource<{ deadlines: Deadline[] }>(`/api/workspaces/${ws!.id}/deadlines`);
+  const s = dates.data ? summary.data : null;
+  const error = summary.error || dates.error;
+  const reload = async () => { await Promise.all([summary.reload(), dates.reload()]); };
+  usePoll(reload, !!s?.recent?.some((d: Doc) => d.status === 'processing'));
 
   const ask = (e: React.FormEvent) => { e.preventDefault(); if (q.trim()) nav(`/assistant?q=${encodeURIComponent(q.trim())}`); };
-  const c = s?.counts ?? {};
-  const total = Object.values(c).reduce((a: number, b: any) => a + b, 0) as number;
+  const total = s ? (Object.values(s.counts) as number[]).reduce((a, b) => a + b, 0) : null;
+  const sub = <>{ws!.name} workspace{total !== null && <> · {plural(total, 'document')}</>}{s?.counts.processing > 0 && <> · <span role="status">reading {s.counts.processing} now</span></>}</>;
+
   return (
     <div className="page">
-      <div className="page-head">
-        <div><h1>{greeting()}</h1><div className="sub">{ws!.name} workspace · {total} document{total === 1 ? '' : 's'}</div></div>
-        <div className="actions"><Link to="/scan" className="btn primary"><I.camera width={16} />Scan</Link></div>
-      </div>
+      <PageHead title={greeting()} sub={sub}>
+        <Link to="/scan" className="btn primary desktop-only"><I.camera width={16} aria-hidden="true" />Scan</Link>
+      </PageHead>
 
-      <form className="askbar" onSubmit={ask}>
-        <I.spark className="faint" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your documents, e.g. “When does my car registration expire?”" aria-label="Ask or search" />
+      <form className="askbar" onSubmit={ask} role="search">
+        <I.spark className="faint" aria-hidden="true" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={window.innerWidth < 600 ? 'Ask a question' : 'When does my car registration expire?'} aria-label="Ask about your documents" />
         <Simulated show={!!system?.ai?.simulated} label="Simulated" />
-        <button className="btn primary sm" disabled={!q.trim()}>Ask</button>
+        <button className="btn primary" disabled={!q.trim()}>Ask</button>
       </form>
 
-      <div className="stat-row">
-        <div className="card stat"><div className="v num">{c.filed ?? 0}</div><div className="k">Filed automatically or approved</div></div>
-        <div className="card stat"><div className="v num" style={{ color: c.needs_review ? 'var(--warn)' : undefined }}>{c.needs_review ?? 0}</div><div className="k">Waiting for your review</div></div>
-        <div className="card stat"><div className="v num">{s?.deadlines?.length ?? 0}</div><div className="k">Upcoming deadlines</div></div>
-        <div className="card stat"><div className="v num">{c.processing ?? 0}</div><div className="k">Processing now</div></div>
-      </div>
+      {!s ? <div className="section-gap">{error ? <ErrorState what="your overview" error={error} onRetry={reload} /> : <SkeletonList rows={5} label="Loading your overview" />}</div>
+        : <>{error && <div className="section-gap"><StaleNotice onRetry={reload} /></div>}{total === 0 ? <FirstRun /> : <Overview s={s} deadlines={dates.data!.deadlines} />}</>}
+    </div>
+  );
+}
 
+function Overview({ s, deadlines }: { s: any; deadlines: Deadline[] }) {
+  const review: Doc[] = s.review;
+  const toReview = (s.counts.needs_review ?? 0) + (s.counts.failed ?? 0);
+  const open = deadlines.filter((d) => d.status === 'open').sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const overdue = open.filter((d) => daysUntil(d.dueDate) < 0).length;
+  const attention = [
+    { n: overdue, one: 'overdue task', many: 'overdue tasks', to: '/tasks', cls: 'danger' },
+    { n: toReview, one: 'document to review', many: 'documents to review', to: review.length === 1 ? `/documents/${review[0].id}` : `/documents${s.counts.needs_review ? '?status=needs_review' : '?status=failed'}`, cls: 'warn' },
+    { n: s.unconfirmedDeadlines, one: 'date to confirm', many: 'dates to confirm', to: '/tasks', cls: 'warn' },
+  ].filter((a) => a.n > 0);
+  // A document waiting for review is listed once, not again under Recent.
+  const shown = review.slice(0, 3);
+  const recent = s.recent.filter((d: Doc) => !review.some((r) => r.id === d.id)).slice(0, 5);
+  return (
+    <>
+      <section className="attention" aria-label="Needs you">
+        {attention.length ? attention.map((a) => <Link key={a.one} to={a.to} className={`attention-item ${a.cls}`}><span className="v num">{a.n}</span><span className="k">{a.n === 1 ? a.one : a.many}</span><I.right width={16} aria-hidden="true" /></Link>)
+          : <p className="attention-clear"><I.check aria-hidden="true" /><span>Nothing needs you right now.</span></p>}
+      </section>
       <div className="home-grid">
-        <div className="stack">
-          {(s?.review?.length ?? 0) > 0 && (
-            <section>
-              <h2 className="section-title">Needs your review <Link to="/documents?status=needs_review">See all</Link></h2>
-              <div className="card list">{s.review.map((d: Doc) => <DocRow key={d.id} d={d} />)}</div>
-            </section>
-          )}
-          <section>
-            <h2 className="section-title">Recent documents <Link to="/documents">Library</Link></h2>
-            <div className="card list">
-              {s?.recent?.length ? s.recent.map((d: Doc) => <DocRow key={d.id} d={d} />)
-                : <Empty icon="scan" title="Nothing here yet">Scan or upload your first document. <Link to="/scan" style={{ color: 'var(--accent)' }}>Start a scan</Link></Empty>}
-            </div>
+        {shown.length > 0 && (
+          <section className="area-review">
+            <h2 className="section-title">Needs your review {toReview > shown.length && <Link to="/documents?status=needs_review">See all {toReview}</Link>}</h2>
+            <div className="card list">{shown.map((d) => <DocRow key={d.id} d={d} />)}</div>
           </section>
-        </div>
-        <div className="stack">
-          <section>
-            <h2 className="section-title">Upcoming deadlines <Link to="/tasks">All tasks</Link></h2>
-            <div className="card">
-              {(s?.unconfirmedDeadlines ?? 0) > 0 && <Link to="/tasks" className="deadline" style={{ gridTemplateColumns: '28px minmax(0, 1fr)' }}>
-                <I.alert width={18} style={{ color: 'var(--warn)' }} aria-hidden="true" />
-                <div><div className="row-title">{s.unconfirmedDeadlines} date{s.unconfirmedDeadlines > 1 ? 's' : ''} to confirm</div><div className="row-meta">Unclear dates stay out of reminders until you check them</div></div>
-              </Link>}
-              {s?.deadlines?.length ? s.deadlines.map((d: any) => (
-                <Link key={d.id} to={`/documents/${d.documentId}`} className="deadline">
-                  <DateChip date={d.dueDate} />
-                  <div style={{ minWidth: 0 }}>
-                    <div className="row-title">{d.description}</div>
-                    <div className="row-meta">{d.title} · {dueLabel(d.dueDate)}{d.source === 'inferred' ? ' · AI-inferred' : ''}</div>
-                  </div>
-                </Link>
-              )) : <Empty icon="clock" title="No deadlines detected">Renewals, expirations and due dates appear here automatically.</Empty>}
-            </div>
-          </section>
-          <section>
-            <h2 className="section-title">Recent activity</h2>
-            <div className="card card-pad" style={{ paddingTop: 10, paddingBottom: 10 }}>
-              {s?.activity?.length ? s.activity.slice(0, 6).map((a: any, i: number) => (
-                <div key={i} className="row" style={{ justifyContent: 'space-between', padding: '6px 0' }}>
-                  <span>{ACTION_LABEL[a.action] ?? a.action}</span><span className="faint">{relTime(a.created_at)}</span>
-                </div>)) : <div className="muted">No activity yet.</div>}
-            </div>
-          </section>
-          <section>
-            <h2 className="section-title">Storage & sync</h2>
-            <div className="card card-pad" style={{ fontSize: 13 }}>
-              <div className="row" style={{ justifyContent: 'space-between' }}><span className="muted">Storage</span><span>Vamira encrypted storage <span className="badge ok" style={{ marginLeft: 6 }}>Active</span></span></div>
-              <div className="row" style={{ justifyContent: 'space-between', marginTop: 8 }}><span className="muted">Google Drive, OneDrive, Dropbox</span><span className="badge">Planned · Phase 2</span></div>
-              <div className="row" style={{ justifyContent: 'space-between', marginTop: 8 }}><span className="muted">AI usage (30 days)</span><span className="num">{s?.aiUsage30d?.calls ?? 0} calls · ${Number(s?.aiUsage30d?.cost ?? 0).toFixed(3)}</span></div>
-            </div>
-          </section>
-        </div>
+        )}
+        <section className="area-dates">
+          <h2 className="section-title">Deadlines <Link to="/tasks">All tasks</Link></h2>
+          <div className="card">
+            {open.length ? open.slice(0, 5).map((d) => <DeadlineRow key={d.id} d={d} unreviewed={review.some((r) => r.id === d.documentId)} />)
+              : <Empty icon="clock" title="No deadlines yet">Renewals, expirations and due dates appear here when Vamira finds them.</Empty>}
+          </div>
+        </section>
+        <section className="area-recent">
+          <h2 className="section-title">Recently added <Link to="/documents">All documents</Link></h2>
+          {recent.length ? <div className="card list">{recent.map((d: Doc) => <DocRow key={d.id} d={d} />)}</div>
+            : <div className="card card-pad muted">Everything you added recently is waiting for review.</div>}
+        </section>
       </div>
+    </>
+  );
+}
+
+function FirstRun() {
+  return (
+    <div className="card section-gap">
+      <Empty icon="scan" title="Add your first document" action={<Link to="/scan" className="btn primary"><I.camera width={16} aria-hidden="true" />Scan or upload</Link>}>
+        A policy, a bill or a warranty is a good start. Vamira reads it, names it, files it and picks out the dates that matter.
+      </Empty>
     </div>
   );
 }
 
 function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
-export function dueLabel(d: string) { const n = daysUntil(d); return n < 0 ? `${-n} days overdue` : n === 0 ? 'Due today' : n === 1 ? 'Tomorrow' : `In ${n} days`; }

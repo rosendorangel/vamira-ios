@@ -1,6 +1,8 @@
+import { useEffect, useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { Doc } from '../api';
 import { I } from '../icons';
+import { daysUntil, dueLabel, fmtDate, kindLabel } from '../lib/format';
 
 export const STATUS: Record<Doc['status'], { label: string; cls: string }> = {
   processing: { label: 'Processing', cls: 'info' },
@@ -8,6 +10,30 @@ export const STATUS: Record<Doc['status'], { label: string; cls: string }> = {
   filed: { label: 'Filed', cls: 'ok' },
   failed: { label: 'Failed', cls: 'danger' },
 };
+
+/** Page title, subtitle and actions. Also names the browser tab. */
+export function PageHead({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
+  usePageTitle(title);
+  return <div className="page-head"><div className="page-head-text"><h1>{title}</h1>{sub && <div className="sub">{sub}</div>}</div>{children && <div className="actions">{children}</div>}</div>;
+}
+export function usePageTitle(title: string) {
+  useEffect(() => { document.title = `${title} · Vamira`; }, [title]);
+}
+
+/** A labelled form control. The render function receives the ids that tie label, hint and control together. */
+export function Field({ label, hint, className = '', children }: { label: string; hint?: ReactNode; className?: string; children: (p: { id: string; 'aria-describedby'?: string }) => ReactNode }) {
+  const id = useId();
+  return <div className={`field ${className}`}><label className="label" htmlFor={id}>{label}</label>{children({ id, 'aria-describedby': hint ? `${id}-hint` : undefined })}{hint && <div className="hint" id={`${id}-hint`}>{hint}</div>}</div>;
+}
+
+/** One choice out of a few. `aria-pressed` carries the state, so it is not colour alone. */
+export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; icon?: keyof typeof I }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((o) => { const Icon = o.icon && I[o.icon]; return <button key={o.value} type="button" className={value === o.value ? 'on' : ''} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>{Icon && <Icon width={15} height={15} aria-hidden="true" />}{o.label}</button>; })}
+    </div>
+  );
+}
 
 export function StatusBadge({ status }: { status: Doc['status'] }) {
   const s = STATUS[status];
@@ -17,50 +43,57 @@ export function StatusBadge({ status }: { status: Doc['status'] }) {
 export function Confidence({ value }: { value: number | null }) {
   if (value === null || value === undefined) return null;
   const pct = Math.round(value * 100);
-  return <span className="conf" title="AI classification confidence"><span className="conf-bar"><span style={{ width: `${pct}%` }} /></span><span className="num muted">{pct}%</span></span>;
+  return <span className="conf" title="How sure Vamira is about the type and category"><span className="conf-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span><span className="num muted">{pct}% <span className="conf-word">sure</span></span></span>;
 }
 
 export function Simulated({ show, label = 'Simulated AI' }: { show: boolean; label?: string }) {
   if (!show) return null;
-  return <span className="sim" title="No LLM provider is configured. A deterministic rule-based engine is producing these results.">◌ {label}</span>;
+  return <span className="sim" title="No LLM provider is configured. A deterministic rule-based engine is producing these results.">{label}</span>;
 }
 
 const extOf = (d: Doc) => (d.filename ?? d.originalFilename).split('.').pop()?.slice(0, 4).toUpperCase() ?? 'DOC';
-export const fmtDate = (s: string | null | undefined) => (s ? new Date(s + (s.length === 10 ? 'T00:00:00' : '')).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
-export const relTime = (s: string) => {
-  const diff = (Date.now() - new Date(s).getTime()) / 1000;
-  if (diff < 60) return 'just now';
-  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-  return new Date(s).toLocaleDateString();
-};
-export const daysUntil = (d: string) => Math.round((new Date(d + 'T00:00:00').getTime() - new Date(new Date().toDateString()).getTime()) / 86400000);
 
 export function DocRow({ d, to }: { d: Doc; to?: string }) {
   return (
     <Link to={to ?? `/documents/${d.id}`} className="list-row">
-      <div className="doc-icon">{extOf(d)}</div>
-      <div style={{ minWidth: 0 }}>
+      <div className="doc-icon" aria-hidden="true">{extOf(d)}</div>
+      <div className="row-main">
         <div className="row-title">{d.status === 'processing' ? d.originalFilename : d.title ?? d.originalFilename}</div>
         <div className="row-meta">
-          {d.status === 'processing' ? 'Reading, classifying and filing…' : [d.category, d.issuer, fmtDate(d.docDate)].filter(Boolean).join(' · ')}
+          {d.status === 'processing' ? 'Reading, classifying and filing…' : [d.issuer, d.category, d.docDate && fmtDate(d.docDate)].filter(Boolean).join(' · ')}
         </div>
       </div>
-      <div className="row" style={{ gap: 10 }}>
+      <div className={`row-side ${d.status === 'filed' ? 'optional' : ''}`}>
         {d.status === 'filed' ? <Confidence value={d.confidence} /> : <StatusBadge status={d.status} />}
       </div>
     </Link>
   );
 }
 
-export function Empty({ icon, title, children }: { icon?: keyof typeof I; title: string; children?: React.ReactNode }) {
-  const Icon = I[icon ?? 'docs'];
-  return <div className="empty"><Icon width={26} height={26} /><h3>{title}</h3><div>{children}</div></div>;
+/** Postmark: an evergreen ring. Overdue turns red, a date awaiting confirmation is dashed; both are also said in words beside it. */
+export function DateChip({ date, state }: { date: string; state?: 'overdue' | 'unconfirmed' }) {
+  const d = new Date(date + 'T00:00:00');
+  return <div className={`date-chip ${state ?? ''}`} aria-hidden="true"><div className="m">{d.toLocaleString(undefined, { month: 'short' })}</div><div className="d num">{d.getDate()}</div></div>;
 }
 
-export function DateChip({ date }: { date: string }) {
-  const d = new Date(date + 'T00:00:00');
-  return <div className="date-chip"><div className="m">{d.toLocaleString(undefined, { month: 'short' })}</div><div className="d num">{d.getDate()}</div></div>;
+export interface Deadline { id: string; documentId: string; title: string; kind: string; dueDate: string; description: string; source: string; status?: string; page?: number | null; uncertainty?: string | null }
+
+/** One deadline, everywhere: which document, what happens and when. `children` holds the actions. */
+export function DeadlineRow({ d, unreviewed, children }: { d: Deadline; unreviewed?: boolean; children?: ReactNode }) {
+  const unconfirmed = d.status === 'unconfirmed';
+  const overdue = !unconfirmed && daysUntil(d.dueDate) < 0;
+  return (
+    <div className={`deadline ${children ? 'with-actions' : ''}`}>
+      <DateChip date={d.dueDate} state={unconfirmed ? 'unconfirmed' : overdue ? 'overdue' : undefined} />
+      <div className="row-main">
+        <Link className="row-title stretch" to={`/documents/${d.documentId}${d.page ? `?page=${d.page}` : ''}`}>{d.title}</Link>
+        <div className="row-meta wrap">{kindLabel(d.kind)} · {unconfirmed ? fmtDate(d.dueDate) : <span className={overdue ? 'overdue-text' : ''}>{dueLabel(d.dueDate)}</span>}{!unconfirmed && d.source === 'inferred' ? ' · AI interpretation' : ''}</div>
+        <div className="row-quote">{unconfirmed ? d.uncertainty ?? 'Check this date against the document.' : d.description}</div>
+        {unreviewed && !unconfirmed && <div className="row-quote warn-text">You haven't reviewed this document yet</div>}
+      </div>
+      {children && <div className="deadline-actions">{children}</div>}
+    </div>
+  );
 }
 
 /** The Vamira mark ("Marked page"): an evergreen disc with a bookmark ribbon cut in.

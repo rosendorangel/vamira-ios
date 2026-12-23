@@ -1,122 +1,165 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { api, type ChatAnswer } from '../api';
-import { useApp, usePoll } from '../state';
-import { StatusBadge, Confidence, fmtDate, relTime, Simulated } from '../components/ui';
+import { api, type ChatAnswer, type Doc } from '../api';
+import { isNotFound, useApp, usePoll, useResource } from '../state';
+import { Confidence, Field, Segmented, Simulated, StatusBadge, usePageTitle } from '../components/ui';
+import { Empty, ErrorState, SkeletonList, StaleNotice } from '../components/states';
+import { ConfirmDialog } from '../components/Dialog';
+import { DEADLINE_KINDS, fieldLabel, fmtDate, kindLabel, plural, relTime, reviewReasons } from '../lib/format';
 import { AnswerBody } from './Assistant';
 import { I } from '../icons';
 
+/** Keyed by document, so opening a related document starts clean instead of inheriting the last one's tab and edits. */
 export default function DocumentDetail() {
   const { id } = useParams();
+  return <Detail key={id} id={id!} />;
+}
+
+function Detail({ id }: { id: string }) {
   const [sp] = useSearchParams();
   const page = Number(sp.get('page') ?? 0);
   const { ws, toast } = useApp();
   const nav = useNavigate();
-  const [d, setD] = useState<any>(null);
-  const [cats, setCats] = useState<any[]>([]);
-  const [err, setErr] = useState('');
   const base = `/api/workspaces/${ws!.id}/documents/${id}`;
-  const load = useCallback(() => { api.get(base).then(setD).catch((e) => setErr(e.message)); }, [base]);
-  useEffect(load, [load]);
-  useEffect(() => { void api.get(`/api/workspaces/${ws!.id}/categories`).then((r) => setCats(r.categories)); }, [ws]);
+  const { data: d, error, reload: load } = useResource(base);
+  const cats: any[] = useResource<{ categories: any[] }>(`/api/workspaces/${ws!.id}/categories`).data?.categories ?? [];
+  const queue = useResource<{ documents: Doc[] }>(`/api/workspaces/${ws!.id}/documents?status=needs_review`);
+  const [editing, setEditing] = useState(false);
+  const [ask, setAsk] = useState<'trash' | 'delete' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const details = useRef<HTMLDivElement>(null);
   usePoll(load, d?.document.status === 'processing', 1500);
+  const doc = d?.document;
+  const title: string = !doc ? 'Document' : doc.status === 'processing' ? doc.originalFilename : doc.title ?? doc.originalFilename;
+  usePageTitle(title);
+  // Remember that this visit was a review, so the way to the next one stays after filing.
+  const [reviewing, setReviewing] = useState(false);
+  useEffect(() => { if (doc?.status === 'needs_review') setReviewing(true); }, [doc?.status]);
 
-  if (err) return <div className="page"><div className="card card-pad">{err}. <Link to="/documents" style={{ color: 'var(--accent)' }}>Back to documents</Link></div></div>;
-  if (!d) return <div className="page" />;
-  const doc = d.document;
+  const back = <Link to="/documents" className="btn ghost sm back"><I.left width={14} aria-hidden="true" />Documents</Link>;
+  if (!d) return (
+    <div className="page wide">{back}
+      {isNotFound(error) ? <div className="card"><h1 className="sr-only">Document not found</h1><Empty icon="docs" title="This document isn't here" action={<Link className="btn primary" to="/documents">Go to Documents</Link>}>It may have been deleted, or it belongs to another workspace. You are in {ws!.name}.</Empty></div>
+        : error ? <><h1 className="sr-only">Document</h1><ErrorState what="this document" error={error} onRetry={load} /></>
+        : <div className="detail"><h1 className="sr-only">Document</h1><div className="detail-head"><SkeletonList rows={3} label="Loading the document" /></div><div className="card viewer"><div className="viewer-body" /></div></div>}
+    </div>
+  );
 
-  async function act(fn: () => Promise<unknown>, msg: string) { try { await fn(); toast(msg); load(); } catch (e: any) { toast(e.message); } }
+  async function act(fn: () => Promise<unknown>, msg: string) {
+    setBusy(true);
+    try { await fn(); toast(msg); await load(); return true; } catch (e: any) { toast(`Not done. ${e.message}`); return false; } finally { setBusy(false); }
+  }
+  const showPage = (p: number) => {
+    // Asking for the same page again must still bring it into view.
+    if (p === page) document.querySelector('.viewer .hl')?.scrollIntoView({ block: 'start' });
+    else nav(`?page=${p}`, { replace: true, preventScrollReset: true });
+  };
+  const startEdit = () => { setEditing(true); requestAnimationFrame(() => { details.current?.scrollIntoView({ block: 'start' }); details.current?.querySelector('input')?.focus({ preventScroll: true }); }); };
+  const next = reviewing ? queue.data?.documents.filter((x) => x.id !== id) ?? [] : [];
+  const unconfirmed = d.deadlines.some((x: any) => x.status === 'unconfirmed');
+  const reasons = reviewReasons(doc.reviewReasons);
+  const dates = <DatesCard d={d} wsId={ws!.id} docId={doc.id} onPage={showPage} onSaved={load} />;
 
   return (
-    <div className="page" style={{ maxWidth: 1320 }}>
-      <div className="row" style={{ marginBottom: 12 }}>
-        <Link to="/documents" className="btn ghost sm"><I.left width={14} />Documents</Link>
+    <div className="page wide">
+      <div className="row between detail-nav">{back}
+        {next.length > 0 && <Link className="btn sm" to={`/documents/${next[0].id}`}>Next to review ({next.length})<I.right width={14} aria-hidden="true" /></Link>}
       </div>
+      {error && <StaleNotice onRetry={load} />}
       <div className="detail">
-        <Viewer d={d} base={base} page={page} />
-        <div className="stack">
+        <div className="detail-head stack">
           <div>
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <div className="row wrap">
               <StatusBadge status={doc.status} />{doc.category && <span className="badge">{doc.category}</span>}
               {doc.status !== 'processing' && <Confidence value={doc.confidence} />}
-              <Simulated show={doc.aiProvider === 'offline'} label="Classified by rule-based engine" />
+              <Simulated show={doc.aiProvider === 'offline'} label="Simulated AI: sorted by fixed rules" />
             </div>
-            <h1 style={{ fontSize: 22, letterSpacing: '-0.02em', margin: '10px 0 4px' }}>{doc.status === 'processing' ? doc.originalFilename : doc.title}</h1>
-            {doc.filename && <div className="mono muted" style={{ wordBreak: 'break-all' }}>{doc.filename}</div>}
+            <h1 className="detail-title">{title}</h1>
+            {doc.filename && <div className="mono muted break">{doc.filename}</div>}
           </div>
 
-          {doc.status === 'processing' && <div className="card card-pad"><span className="badge info"><span className="dot pulse" />Processing</span> <span className="muted">Enhancing pages, reading text, classifying and filing. This usually takes a few seconds.</span>{doc.lastError && <div className="error-text" style={{ marginTop: 6 }}>Retrying after an error: {doc.lastError}</div>}</div>}
+          {doc.deletedAt && <div className="notice"><I.trash width={16} aria-hidden="true" /><span>This document is in Trash.</span><button className="btn sm" disabled={busy} onClick={() => act(() => api.post(`${base}/restore`), 'Restored')}>Restore</button></div>}
+          {doc.status === 'processing' && <div className="card card-pad" role="status"><b>Reading this document.</b> <span className="muted">Vamira is improving the pages, reading the text and filing it. This usually takes a few seconds, and you can leave this page.</span>{doc.lastError && <div className="error-text">Retrying after an error: {doc.lastError}</div>}</div>}
           {doc.status === 'failed' && (
-            <div className="danger-banner"><b>Processing failed.</b> <span className="muted">{doc.lastError}</span>
-              <div style={{ marginTop: 8 }}><button className="btn sm" onClick={() => act(() => api.post(`${base}/reprocess`), 'Processing restarted')}><I.refresh width={14} />Try again</button></div></div>
+            <div className="danger-banner"><b>Vamira couldn't read this document.</b> <span>{doc.lastError}</span><p>Your original is safe.</p>
+              <button className="btn" disabled={busy} onClick={() => act(() => api.post(`${base}/reprocess`), 'Processing restarted')}><I.refresh width={14} aria-hidden="true" />Try again</button></div>
           )}
-          {doc.status === 'needs_review' && (
+          {/* One decision at a time: settle the date, then file. */}
+          {unconfirmed && dates}
+          {doc.status === 'needs_review' && !doc.deletedAt && (
             <div className="review-banner">
-              <b>Check this before it's filed</b>
-              <ul>{doc.reviewReasons.map((r: string, i: number) => <li key={i}>{r}</li>)}</ul>
-              <div className="row"><button className="btn primary sm" onClick={() => act(() => api.post(`${base}/approve`), 'Filed')}>Looks right, file it</button><span className="faint" style={{ fontSize: 12.5 }}>or correct the details below</span></div>
+              <h2 className="banner-title">Check this before it's filed</h2>
+              {reasons.length ? <ul>{reasons.map((r) => <li key={r}>{r}</li>)}</ul> : <p>{unconfirmed ? 'Confirm the date above first.' : 'Everything else looks complete.'}</p>}
+              <div className="row wrap"><button className={`btn ${unconfirmed ? '' : 'primary'}`} disabled={busy} onClick={async () => { if (await act(() => api.post(`${base}/approve`), unconfirmed ? 'Filed. The date still needs your confirmation.' : 'Filed')) void queue.reload(); }}>{unconfirmed ? 'File without confirming the date' : 'Looks right, file it'}</button><button className="btn" onClick={startEdit}>Correct the details</button></div>
             </div>
           )}
-          {doc.flags?.injection_suspected && <div className="danger-banner"><I.shield width={15} style={{ verticalAlign: -3 }} /> <b>Embedded instructions detected.</b> <span className="muted">Text in this document tries to instruct an AI. Vamira treats it as plain content and never acts on it.</span></div>}
+          {doc.flags?.injection_suspected && <div className="danger-banner"><I.shield width={15} style={{ verticalAlign: -3 }} aria-hidden="true" /> <b>Embedded instructions detected.</b> <span>Text in this document tries to instruct an AI. Vamira treats it as plain content and never acts on it.</span></div>}
+        </div>
 
-          {doc.summary && <section className="card card-pad"><h2 className="section-title">Summary <span className="prov inferred" style={{ marginLeft: 'auto' }}>AI-written</span></h2><div>{doc.summary}</div>{(d.pages.some((p: any) => p.blurry) || d.deadlines.some((x: any) => x.status === 'unconfirmed')) && <div className="field-warn" style={{ marginTop: 8 }}><I.alert width={13} aria-hidden="true" /> This summary may repeat a misread number or an unconfirmed date. Trust the checks above and the original.</div>}</section>}
+        <Viewer d={d} base={base} page={page} />
 
-          {doc.status !== 'processing' && <DetailsForm d={d} cats={cats} base={base} onSaved={load} />}
+        <div className="detail-rest stack">
+          {doc.summary && <section className="card card-pad"><h2 className="section-title">Summary <span className="prov inferred end">AI-written</span></h2><div>{doc.summary}</div>{(d.pages.some((p: any) => p.blurry) || unconfirmed) && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> This summary may repeat a misread number or an unconfirmed date. Trust the checks above and the original.</div>}</section>}
+
+          {!unconfirmed && dates}
+
+          {doc.status !== 'processing' && <div ref={details} className="scroll-target"><DetailsForm d={d} cats={cats} base={base} onSaved={load} edit={editing} setEdit={setEditing} /></div>}
 
           {d.fields.length > 0 && (
             <section className="card card-pad">
               <h2 className="section-title">Extracted information</h2>
-              <div className="kv">
+              <dl className="kv fields">
                 {d.fields.map((f: any) => (
-                  <FieldRow key={f.id} f={f} blurry={(f.value_type === 'amount' || f.value_type === 'date') && f.source !== 'user' && d.pages.some((p: any) => p.blurry && (p.page_no === f.page_no || (!f.page_no && d.pages.length === 1)))} onPage={(p) => nav(`?page=${p}`, { replace: true })} />
+                  <FieldRow key={f.id} f={f} blurry={(f.value_type === 'amount' || f.value_type === 'date') && f.source !== 'user' && d.pages.some((p: any) => p.blurry && (p.page_no === f.page_no || (!f.page_no && d.pages.length === 1)))} onPage={showPage} />
                 ))}
-              </div>
-              <div className="faint" style={{ fontSize: 12, marginTop: 10 }}><span className="prov extracted">Extracted</span> read from the document · <span className="prov inferred">Inferred</span> AI interpretation, verify it · <span className="prov user">Edited</span> by you</div>
+              </dl>
+              <div className="hint legend"><span><span className="prov extracted">extracted</span> read from the document</span><span><span className="prov inferred">inferred</span> AI interpretation, verify it</span>{d.fields.some((f: any) => f.source === 'user') && <span><span className="prov user">edited</span> by you</span>}</div>
             </section>
           )}
-
-          <DatesCard d={d} wsId={ws!.id} docId={doc.id} onPage={(p) => nav(`?page=${p}`, { replace: true })} onSaved={load} />
 
           <DocChat wsId={ws!.id} docId={doc.id} disabled={doc.status === 'processing'} />
 
-          {(d.related.length > 0 || d.possibleDuplicates.length > 0) && (
-            <section className="card card-pad">
-              {d.possibleDuplicates.length > 0 && <><h2 className="section-title" style={{ color: 'var(--warn)' }}>Possible duplicates</h2>{d.possibleDuplicates.map((r: any) => <div key={r.id}><Link to={`/documents/${r.id}`} style={{ color: 'var(--accent)' }}>{r.title}</Link></div>)}<div style={{ height: 12 }} /></>}
-              {d.related.length > 0 && <><h2 className="section-title">Related documents from {doc.issuer}</h2>{d.related.map((r: any) => <div key={r.id} className="row" style={{ justifyContent: 'space-between', padding: '3px 0' }}><Link to={`/documents/${r.id}`} style={{ color: 'var(--accent)' }}>{r.title}</Link><span className="faint">{fmtDate(r.doc_date)}</span></div>)}</>}
-            </section>
-          )}
+          {d.possibleDuplicates.length > 0 && <section className="card card-pad"><h2 className="section-title">Possible duplicates</h2>{d.possibleDuplicates.map((r: any) => <div key={r.id} className="link-row"><Link className="link" to={`/documents/${r.id}`}>{r.title}</Link></div>)}</section>}
+          {d.related.length > 0 && <section className="card card-pad"><h2 className="section-title">More from {doc.issuer}</h2>{d.related.map((r: any) => <div key={r.id} className="row between link-row"><Link className="link" to={`/documents/${r.id}`}>{r.title}</Link><span className="faint nowrap">{r.doc_date ? fmtDate(r.doc_date) : ''}</span></div>)}</section>}
 
           <section className="card card-pad">
-            <h2 className="section-title">Classification history</h2>
+            <h2 className="section-title">History</h2>
             {d.history.map((h: any, i: number) => (
-              <div key={i} style={{ padding: '5px 0', fontSize: 13 }}>
+              <div key={i} className="history-row">
                 <b>{h.actor === 'ai' ? `AI (${h.changes.provider === 'offline' ? 'rule-based' : h.changes.model})` : 'You'}</b> <span className="faint">· {relTime(h.created_at)}</span>
-                <div className="muted">{h.actor === 'ai' ? `${h.changes.document_type} → ${h.changes.category} at ${Math.round(h.changes.confidence * 100)}%` : Object.keys(h.changes).join(', ') + ' changed'}</div>
+                <div className="muted">{h.actor === 'ai' ? `${h.changes.document_type} → ${h.changes.category} at ${Math.round(h.changes.confidence * 100)}%` : `Changed ${Object.keys(h.changes).map((k) => fieldLabel(k).toLowerCase()).join(', ')}`}</div>
               </div>
             ))}
-            <div className="faint" style={{ fontSize: 12, marginTop: 6 }}>Added {relTime(doc.createdAt)} · {doc.pageCount} page{doc.pageCount > 1 ? 's' : ''} · {(doc.sizeBytes / 1024).toFixed(0)} KB original · Version history: Phase 2</div>
+            <div className="hint">Added {relTime(doc.createdAt)} · {plural(doc.pageCount, 'page')} · {Math.max(1, Math.round(doc.sizeBytes / 1024))} KB original</div>
           </section>
 
-          <div className="row" style={{ flexWrap: 'wrap' }}>
-            <button className="btn" onClick={() => act(() => api.post(`${base}/reprocess`), 'Reprocessing')}><I.refresh width={15} />Reprocess</button>
-            {doc.deletedAt
-              ? <button className="btn" onClick={() => act(() => api.post(`${base}/restore`), 'Restored')}>Restore from Trash</button>
-              : <button className="btn danger" onClick={() => { if (confirm('Move this document to Trash? You can restore it later.')) void act(async () => { await api.del(base); nav('/documents'); }, 'Moved to Trash'); }}><I.trash width={15} />Move to Trash</button>}
-            {doc.deletedAt && <button className="btn danger" onClick={() => { if (prompt('This permanently deletes the original and all extracted data. Type DELETE to confirm.') === 'DELETE') void act(async () => { await api.del(`${base}?permanent=1`, { confirm: 'DELETE' }); nav('/documents?trash=1'); }, 'Permanently deleted'); }}>Delete permanently</button>}
+          <div className="row wrap">
+            <button className="btn" disabled={busy || doc.status === 'processing'} onClick={() => act(() => api.post(`${base}/reprocess`), 'Reading the document again')}><I.refresh width={15} aria-hidden="true" />Reprocess</button>
+            {!doc.deletedAt && <button className="btn danger" onClick={() => setAsk('trash')}><I.trash width={15} aria-hidden="true" />Move to Trash</button>}
+            {doc.deletedAt && <button className="btn danger" onClick={() => setAsk('delete')}><I.trash width={15} aria-hidden="true" />Delete permanently</button>}
           </div>
         </div>
       </div>
+      {ask === 'trash' && <ConfirmDialog title="Move to Trash?" action="Move to Trash" onClose={() => setAsk(null)} body={<><b>{title}</b> leaves your library and its deadlines leave your tasks. You can restore it from Trash.</>}
+        onConfirm={async () => { try { await api.del(base); toast('Moved to Trash'); nav('/documents'); } catch (e: any) { setAsk(null); toast(`Not moved. ${e.message}`); } }} />}
+      {ask === 'delete' && <ConfirmDialog title="Delete permanently?" action="Delete permanently" typed="DELETE" onClose={() => setAsk(null)} body={<>This deletes the original of <b>{title}</b> and everything Vamira read from it. It cannot be undone.</>}
+        onConfirm={async () => { try { await api.del(`${base}?permanent=1`, { confirm: 'DELETE' }); toast('Permanently deleted'); nav('/documents?trash=1'); } catch (e: any) { setAsk(null); toast(`Not deleted. ${e.message}`); } }} />}
     </div>
   );
 }
 
 function FieldRow({ f, blurry, onPage }: { f: any; blurry: boolean; onPage: (p: number) => void }) {
-  return <>
-    <div className="k">{f.key.replace(/_/g, ' ')}</div>
-    <div title={f.evidence ?? ''}>{f.value}{f.page_no ? <button className="cite" style={{ border: 0, marginLeft: 6 }} onClick={() => onPage(f.page_no)} title="Show page">p.{f.page_no}</button> : null}
-      {blurry && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> Blurry photo, check the image</div>}</div>
-    <span className={`prov ${f.source}`}>{f.source === 'user' ? 'edited' : f.source}</span>
-  </>;
+  const value = f.value_type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(f.value) ? fmtDate(f.value) : f.value;
+  return <div className="kv-row">
+    <dt className="k">{fieldLabel(f.key)}</dt>
+    <dd title={f.evidence ?? ''}><span className="break">{value}</span> {f.page_no ? <PageRef n={f.page_no} onPage={onPage} /> : null}
+      {blurry && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> Blurry photo, check the image</div>}</dd>
+    <dd className="kv-prov"><span className={`prov ${f.source}`}>{f.source === 'user' ? 'edited' : f.source}</span></dd>
+  </div>;
+}
+
+function PageRef({ n, onPage }: { n: number; onPage: (p: number) => void }) {
+  return <button type="button" className="cite" onClick={() => onPage(n)} aria-label={`p.${n}, show this page`}>p.{n}</button>;
 }
 
 function Viewer({ d, base, page }: { d: any; base: string; page: number }) {
@@ -126,75 +169,72 @@ function Viewer({ d, base, page }: { d: any; base: string; page: number }) {
   const isImg = originals.every((f) => f.mime_type.startsWith('image/'));
   const isPdf = originals.length === 1 && originals[0].mime_type === 'application/pdf';
   const [tab, setTab] = useState<'original' | 'pdf' | 'text'>(isImg || isPdf ? 'original' : 'text');
+  const tabs: { value: typeof tab; label: string }[] = [...(isImg || isPdf ? [{ value: 'original' as const, label: 'Original' }] : []), ...(derivative ? [{ value: 'pdf' as const, label: 'PDF' }] : []), { value: 'text', label: 'Text' }];
   const refs = useRef<Record<number, HTMLElement | null>>({});
-  useEffect(() => { if (page && tab !== 'pdf') refs.current[page]?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [page, tab, d]);
+  useEffect(() => { if (page && tab !== 'pdf') refs.current[page]?.scrollIntoView({ block: 'start' }); }, [page, tab, d]);
   const url = (f: any, dl = false) => `${base}/files/${f.id}${dl ? '?download=1' : ''}`;
   return (
-    <div className="card viewer">
+    <section className="card viewer" aria-label="Document pages">
       <div className="viewer-bar">
-        <div className="segmented">
-          {(isImg || isPdf) && <button className={tab === 'original' ? 'on' : ''} onClick={() => setTab('original')}>Original</button>}
-          {derivative && <button className={tab === 'pdf' ? 'on' : ''} onClick={() => setTab('pdf')}>Optimized PDF</button>}
-          <button className={tab === 'text' ? 'on' : ''} onClick={() => setTab('text')}>Text</button>
-        </div>
-        <span style={{ marginLeft: 'auto' }} />
-        {originals.length === 1 && <a className="btn sm" href={url(originals[0], true)}><I.download width={14} />Original</a>}
-        {derivative && <a className="btn sm" href={url(derivative, true)}><I.download width={14} />PDF</a>}
+        {tabs.length > 1 ? <Segmented label="Show" value={tab} options={tabs} onChange={setTab} /> : <span className="muted">Text</span>}
+        <span className="spacer" />
+        {originals.length === 1 && <a className="btn sm" href={url(originals[0], true)} aria-label="Download original"><I.download width={14} aria-hidden="true" />Download</a>}
+        {derivative && <a className="btn sm" href={url(derivative, true)}><I.download width={14} aria-hidden="true" />{originals.length === 1 ? 'PDF' : 'Download PDF'}</a>}
       </div>
-      <div className="viewer-body">
+      <div className={`viewer-body ${tab === 'text' ? 'fit' : ''}`} tabIndex={0} role="group" aria-label={tab === 'text' ? 'Text of the document' : 'Pages of the document'}>
         {tab === 'original' && isImg && originals.map((f) => <img key={f.id} ref={(el) => { refs.current[f.page_no ?? 1] = el; }} className={`page-img ${page === (f.page_no ?? 1) ? 'hl' : ''}`} src={url(f)} alt={`Original page ${f.page_no ?? 1}`} />)}
         {tab === 'original' && isPdf && <iframe title="Original document" src={`${url(originals[0])}#page=${page || 1}`} />}
         {tab === 'pdf' && derivative && <iframe title="Optimized PDF" src={`${url(derivative)}#page=${page || 1}`} />}
         {tab === 'text' && (d.pages.length ? d.pages.map((p: any) => (
           <div key={p.page_no} ref={(el) => { refs.current[p.page_no] = el; }} className={`text-page ${page === p.page_no ? 'hl' : ''}`}>
-            <div className="faint" style={{ fontFamily: 'var(--font-sans)', marginBottom: 8 }}>Page {p.page_no} · {p.ocr_engine}{p.ocr_confidence != null ? ` · OCR ${Math.round(p.ocr_confidence * 100)}%` : ''}{p.blurry ? ' · blurry photo, numbers may be misread' : ''}</div>{p.text || '(no text found)'}
+            <div className="text-page-head">Page {p.page_no} · {p.ocr_engine}{p.ocr_confidence != null ? ` · OCR ${Math.round(p.ocr_confidence * 100)}%` : ''}{p.blurry ? ' · blurry photo, numbers may be misread' : ''}</div>{p.text || '(no text found)'}
           </div>)) : <div className="empty">Text appears here once processing finishes.</div>)}
       </div>
-    </div>
+    </section>
   );
 }
 
-function DetailsForm({ d, cats, base, onSaved }: { d: any; cats: any[]; base: string; onSaved: () => void }) {
+function DetailsForm({ d, cats, base, onSaved, edit, setEdit }: { d: any; cats: any[]; base: string; onSaved: () => void; edit: boolean; setEdit: (v: boolean) => void }) {
   const doc = d.document;
   const { toast } = useApp();
-  const [edit, setEdit] = useState(false);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ title: doc.title ?? '', categoryId: doc.categoryId ?? '', docType: doc.docType ?? '', issuer: doc.issuer ?? '', docDate: doc.docDate ?? '', filename: doc.filename ?? '', tags: (doc.tags ?? []).join(', ') });
   useEffect(() => setF({ title: doc.title ?? '', categoryId: doc.categoryId ?? '', docType: doc.docType ?? '', issuer: doc.issuer ?? '', docDate: doc.docDate ?? '', filename: doc.filename ?? '', tags: (doc.tags ?? []).join(', ') }), [doc.updatedAt]); // eslint-disable-line
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   async function save(regenerateFilename = false) {
+    setBusy(true); setErr('');
     try {
       await api.patch(base, { title: f.title, categoryId: f.categoryId || null, docType: f.docType, issuer: f.issuer || null, docDate: f.docDate || null,
         filename: regenerateFilename ? undefined : f.filename, tags: f.tags.split(',').map((t: string) => t.trim()).filter(Boolean), regenerateFilename });
       toast(f.categoryId !== doc.categoryId && doc.issuer ? `Saved. Vamira will remember this for ${doc.issuer}.` : 'Saved');
       setEdit(false); onSaved();
-    } catch (e: any) { toast(e.message); }
+    } catch (e: any) { setErr(`Not saved. ${e.message}`); } finally { setBusy(false); }
   }
   if (!edit) return (
     <section className="card card-pad">
-      <h2 className="section-title">Details <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => setEdit(true)}>Edit</button></h2>
-      <div className="kv" style={{ gridTemplateColumns: '120px 1fr' }}>
-        <div className="k">Type</div><div>{doc.docType ?? '—'}</div>
-        <div className="k">From</div><div>{doc.issuer ?? '—'}</div>
-        <div className="k">Date</div><div>{fmtDate(doc.docDate)}</div>
-        <div className="k">Category</div><div>{doc.category ?? '—'}</div>
-        <div className="k">Tags</div><div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>{(doc.tags ?? []).map((t: string) => <span key={t} className="tag">{t}</span>)}{!doc.tags?.length && '—'}</div>
-      </div>
+      <h2 className="section-title">Details <button className="btn ghost sm end" onClick={() => setEdit(true)} aria-label="Edit details">Edit</button></h2>
+      <dl className="kv">
+        {([['Type', doc.docType], ['From', doc.issuer], ['Date', doc.docDate && fmtDate(doc.docDate)], ['Category', doc.category]] as const).map(([k, v]) => <div className="kv-row" key={k}><dt className="k">{k}</dt><dd>{v || <span className="faint">Not set</span>}</dd></div>)}
+        <div className="kv-row"><dt className="k">Tags</dt><dd className="row wrap tight">{doc.tags?.length ? doc.tags.map((t: string) => <span key={t} className="tag">{t}</span>) : <span className="faint">None</span>}</dd></div>
+      </dl>
     </section>
   );
   return (
-    <section className="card card-pad">
+    <form className="card card-pad" aria-label="Edit details" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
       <h2 className="section-title">Edit details</h2>
-      <div className="field"><label className="label">Title</label><input className="input" value={f.title} onChange={set('title')} /></div>
+      <Field label="Title">{(p) => <input {...p} className="input" value={f.title} onChange={set('title')} />}</Field>
       <div className="grid2">
-        <div className="field"><label className="label">Category</label><select className="select" aria-label="Category" value={f.categoryId} onChange={set('categoryId')}><option value="">Unfiled</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
-        <div className="field"><label className="label">Document date</label><input className="input" type="date" value={f.docDate} onChange={set('docDate')} /></div>
-        <div className="field"><label className="label">Document type</label><input className="input" value={f.docType} onChange={set('docType')} /></div>
-        <div className="field"><label className="label">Issuer</label><input className="input" value={f.issuer} onChange={set('issuer')} /></div>
+        <Field label="Category">{(p) => <select {...p} className="select" value={f.categoryId} onChange={set('categoryId')}><option value="">Unfiled</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Field>
+        <Field label="Document date">{(p) => <input {...p} className="input" type="date" value={f.docDate} onChange={set('docDate')} />}</Field>
+        <Field label="Type">{(p) => <input {...p} className="input" value={f.docType} onChange={set('docType')} />}</Field>
+        <Field label="From">{(p) => <input {...p} className="input" value={f.issuer} onChange={set('issuer')} />}</Field>
       </div>
-      <div className="field"><label className="label">File name</label><input className="input mono" value={f.filename} onChange={set('filename')} /></div>
-      <div className="field"><label className="label">Tags (comma separated)</label><input className="input" value={f.tags} onChange={set('tags')} /></div>
-      <div className="row"><button className="btn primary" onClick={() => save(false)}>Save</button><button className="btn" onClick={() => save(true)} title="Rebuild the file name from the workspace naming rule">Save & rename</button><button className="btn ghost" onClick={() => setEdit(false)}>Cancel</button></div>
-    </section>
+      <Field label="Tags" hint="Separate tags with commas.">{(p) => <input {...p} className="input" value={f.tags} onChange={set('tags')} />}</Field>
+      <Field label="File name" hint="Save and rename rebuilds this from your workspace naming rule.">{(p) => <input {...p} className="input mono" value={f.filename} onChange={set('filename')} />}</Field>
+      {err && <p className="error-text" role="alert">{err}</p>}
+      <div className="row wrap"><button className="btn primary" disabled={busy}>Save</button><button type="button" className="btn" disabled={busy} onClick={() => save(true)}>Save and rename</button><button type="button" className="btn ghost" onClick={() => setEdit(false)}>Cancel</button></div>
+    </form>
   );
 }
 
@@ -202,21 +242,19 @@ function DocChat({ wsId, docId, disabled }: { wsId: string; docId: string; disab
   const [q, setQ] = useState('');
   const [a, setA] = useState<ChatAnswer | null>(null);
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   async function ask(e: React.FormEvent) {
-    e.preventDefault(); if (!q.trim()) return; setBusy(true);
-    try { setA(await api.post(`/api/workspaces/${wsId}/chat`, { question: q, documentId: docId })); } finally { setBusy(false); }
+    e.preventDefault(); if (!q.trim()) return; setBusy(true); setErr('');
+    try { setA(await api.post(`/api/workspaces/${wsId}/chat`, { question: q, documentId: docId })); } catch (e: any) { setErr(`No answer. ${e.message}`); } finally { setBusy(false); }
   }
   return (
     <section className="card card-pad">
       <h2 className="section-title">Ask about this document</h2>
-      <form className="row" onSubmit={ask}><input className="input" disabled={disabled} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. What are the cancellation terms?" /><button className="btn primary" disabled={busy || disabled}>{busy ? '…' : 'Ask'}</button></form>
-      {a && <div style={{ marginTop: 12 }}><AnswerBody a={a} /></div>}
+      <form className="row" onSubmit={ask}><input className="input" aria-label="Question about this document" disabled={disabled} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. What are the cancellation terms?" /><button className="btn primary" disabled={busy || disabled || !q.trim()}>{busy ? 'Reading…' : 'Ask'}</button></form>
+      <div aria-live="polite">{err ? <p className="error-text">{err}</p> : a && <div className="doc-answer"><AnswerBody a={a} /></div>}</div>
     </section>
   );
 }
-
-const KINDS: [string, string][] = [['payment_due', 'Payment due'], ['renewal', 'Renewal'], ['expiration', 'Expires'], ['filing', 'Filing due'], ['appointment', 'Appointment'], ['other', 'Other']];
-const kindLabel = (k: string) => KINDS.find(([v]) => v === k)?.[1] ?? k;
 
 /** Important dates, with confirm and correct. An unconfirmed date never reaches reminders or the calendar until the user confirms it. */
 function DatesCard({ d, wsId, docId, onPage, onSaved }: { d: any; wsId: string; docId: string; onPage: (p: number) => void; onSaved: () => void }) {
@@ -231,43 +269,44 @@ function DatesCard({ d, wsId, docId, onPage, onSaved }: { d: any; wsId: string; 
       if (editing === 'new') await api.post(`/api/workspaces/${wsId}/documents/${docId}/deadlines`, form);
       else await api.patch(`/api/workspaces/${wsId}/deadlines/${editing}`, { ...form, status: 'open' });
       toast('Date saved. It will appear in your reminders.'); setEditing(null); onSaved();
-    } catch (err: any) { toast(err.message); }
+    } catch (err: any) { toast(`Not saved. ${err.message}`); }
   }
   async function confirmDate(x: any) {
-    try { await api.patch(`/api/workspaces/${wsId}/deadlines/${x.id}`, { status: 'open' }); toast(`Confirmed ${fmtDate(x.due_date)}`); onSaved(); } catch (err: any) { toast(err.message); }
+    try { await api.patch(`/api/workspaces/${wsId}/deadlines/${x.id}`, { status: 'open' }); toast(`Confirmed ${fmtDate(x.due_date)}`); onSaved(); } catch (err: any) { toast(`Not saved. ${err.message}`); }
   }
   async function dismiss(x: any) {
-    try { await api.patch(`/api/workspaces/${wsId}/deadlines/${x.id}`, { status: 'dismissed' }); toast('Dismissed'); onSaved(); } catch (err: any) { toast(err.message); }
+    try { await api.patch(`/api/workspaces/${wsId}/deadlines/${x.id}`, { status: 'dismissed' }); toast('Dismissed'); onSaved(); } catch (err: any) { toast(`Not saved. ${err.message}`); }
   }
   const editor = (
     <form onSubmit={save} className="date-edit" aria-label="Edit date">
       <div className="grid2">
         <div className="field"><label className="label" htmlFor="dl-date">Date</label><input id="dl-date" className="input" type="date" required value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></div>
-        <div className="field"><label className="label" htmlFor="dl-kind">What happens</label><select id="dl-kind" className="select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+        <div className="field"><label className="label" htmlFor="dl-kind">What happens</label><select id="dl-kind" className="select" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{DEADLINE_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
       </div>
       <div className="field"><label className="label" htmlFor="dl-desc">Note</label><input id="dl-desc" className="input" required maxLength={300} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="e.g. Pay the water bill" /></div>
-      <div className="row"><button className="btn primary sm">Save date</button><button type="button" className="btn ghost sm" onClick={() => setEditing(null)}>Cancel</button></div>
+      <div className="row"><button className="btn primary">Save date</button><button type="button" className="btn ghost" onClick={() => setEditing(null)}>Cancel</button></div>
     </form>
   );
   return (
     <section className="card card-pad">
-      <h2 className="section-title">Important dates <button className="btn ghost sm" style={{ marginLeft: 'auto' }} onClick={() => startEdit(null)}>Add a date</button></h2>
-      {d.deadlines.length === 0 && editing !== 'new' && <div className="muted" style={{ fontSize: 13 }}>No due, renewal or expiry date was found in this document.</div>}
+      <h2 className="section-title">Important dates <button className="btn ghost sm end" onClick={() => startEdit(null)}>Add a date</button></h2>
+      {d.deadlines.length === 0 && editing !== 'new' && <div className="muted">No due, renewal or expiry date was found in this document.</div>}
       {d.deadlines.map((x: any) => (
         <div key={x.id} className={`date-row ${x.status === 'unconfirmed' ? 'unconfirmed' : ''} ${x.status === 'done' || x.status === 'dismissed' ? 'closed' : ''}`}>
           {editing === x.id ? editor : <>
             <div className="date-main">
               <div><b>{fmtDate(x.due_date)}</b> <span className="muted">· {kindLabel(x.kind)}</span>
-                {x.page_no ? <button className="cite" style={{ border: 0, marginLeft: 6 }} onClick={() => onPage(x.page_no)} title="Show the page this date came from">p.{x.page_no}</button> : null}
-                {x.status === 'done' && <span className="badge" style={{ marginLeft: 6 }}>Done</span>}
-                {x.status === 'dismissed' && <span className="badge" style={{ marginLeft: 6 }}>Dismissed</span>}
+                {x.page_no && x.status !== 'unconfirmed' ? <> <PageRef n={x.page_no} onPage={onPage} /></> : null}
+                {x.status === 'done' && <span className="badge">Done</span>}
+                {x.status === 'dismissed' && <span className="badge">Dismissed</span>}
               </div>
-              <div className="muted" style={{ fontSize: 12.5 }}>{x.description}</div>
+              <div className="row-quote">{x.status === 'unconfirmed' ? <>Vamira read: <b>{x.description}</b></> : x.description}</div>
               {x.status === 'unconfirmed' && <div className="date-warn" role="note"><I.alert width={14} aria-hidden="true" /> <span><b>Not confirmed.</b> {x.uncertainty ?? 'Check this date against the document.'} It stays out of reminders and your calendar until you confirm it.</span></div>}
             </div>
             <div className="date-actions">
               {x.status === 'unconfirmed' && <button className="btn primary sm" onClick={() => confirmDate(x)}>Confirm {fmtDate(x.due_date)}</button>}
-              <button className="btn sm" onClick={() => startEdit(x)}>{x.status === 'unconfirmed' ? 'Change date' : 'Edit'}</button>
+              {x.status === 'unconfirmed' && x.page_no && <button className="btn sm" onClick={() => onPage(x.page_no)}>See it on page {x.page_no}</button>}
+              <button className="btn sm" onClick={() => startEdit(x)} aria-label={x.status === 'unconfirmed' ? undefined : `Edit ${fmtDate(x.due_date)}`}>{x.status === 'unconfirmed' ? 'Change date' : 'Edit'}</button>
               {x.status === 'unconfirmed' && <button className="btn ghost sm" onClick={() => dismiss(x)}>Not a deadline</button>}
               {x.status !== 'unconfirmed' && <span className={`prov ${x.source}`}>{x.source === 'user' ? 'confirmed by you' : x.source}</span>}
             </div>

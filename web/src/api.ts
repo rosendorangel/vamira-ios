@@ -7,6 +7,8 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   else if (body !== undefined) { headers['content-type'] = 'application/json'; payload = JSON.stringify(body); }
   const res = await fetch(url, { method, headers, body: payload, credentials: 'same-origin' });
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
+  // The session ended while the app was open: let the app return to sign-in instead of failing screen by screen.
+  if (res.status === 401 && !url.startsWith('/api/auth/')) window.dispatchEvent(new Event('vamira:signed-out'));
   if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`);
   return data as T;
 }
