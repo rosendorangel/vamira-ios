@@ -84,8 +84,8 @@ Phone (860 px and below): bottom tab bar with a raised, labelled Scan button; th
 
 ## Accessibility
 
-Target: WCAG 2.2 AA in both themes. Text passes 4.5:1 and field edges and focus rings pass 3:1. There is a skip link, a visible focus ring on every stop, labelled controls and dialogs, and status is always in words as well as colour. Checked with axe and a keyboard pass; see `docs/design audit 2026-12-22/Audit.md` for what was and was not verified.
+Target: WCAG 2.2 AA in both themes. Text passes 4.5:1 and field edges and focus rings pass 3:1. There is a skip link, a visible focus ring on every stop, labelled controls and dialogs, and status is always in words as well as colour. Checked with axe and a keyboard pass; the full audit write-up is kept privately, outside the repo.
 
 ## Screens
 
-Current screens, beside the ones they replaced: `docs/design audit 2026-12-22/`. The images in `docs/screenshots/` are from 2026-12-15 and show the earlier design.
+The images in `docs/screenshots/` are from 2026-12-15 and show the earlier design.
