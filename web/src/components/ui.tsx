@@ -70,7 +70,7 @@ export function DocRow({ d, to }: { d: Doc; to?: string }) {
   );
 }
 
-/** Postmark: an evergreen ring. Overdue turns red, a date awaiting confirmation is dashed; both are also said in words beside it. */
+/** Postmark: a blue ring. Overdue turns red, a date awaiting confirmation is dashed; both are also said in words beside it. */
 export function DateChip({ date, state }: { date: string; state?: 'overdue' | 'unconfirmed' }) {
   const d = new Date(date + 'T00:00:00');
   return <div className={`date-chip ${state ?? ''}`} aria-hidden="true"><div className="m">{d.toLocaleString(undefined, { month: 'short' })}</div><div className="d num">{d.getDate()}</div></div>;
@@ -93,19 +93,5 @@ export function DeadlineRow({ d, unreviewed, children }: { d: Deadline; unreview
       </div>
       {children && <div className="deadline-actions">{children}</div>}
     </div>
-  );
-}
-
-/** "Page in the V": a V that is also a pocket, with a page standing in it.
- *  At 48 px and below it uses the small-size cut (wider gap) so the page stays separate from the V. */
-const MARK_MAIN = { v: 'M4 66H62L128 184 194 66H252L160 240H96Z', page: 'M76 16H156L180 40V66L128 160 76 66Z' };
-const MARK_SMALL = { v: 'M4 64H58L128 190 198 64H252L162 244H94Z', page: 'M80 12H152L176 36V64L128 150 80 64Z' };
-export function BrandMark({ size = 26 }: { size?: number }) {
-  const mark = size <= 48 ? MARK_SMALL : MARK_MAIN;
-  return (
-    <svg className="brand-mark" width={size} height={size} viewBox="0 0 256 256" aria-hidden="true">
-      <path className="brand-mark__v" d={mark.v} />
-      <path className="brand-mark__page" d={mark.page} />
-    </svg>
   );
 }

@@ -4,21 +4,21 @@
 
 ## Direction
 
-"Sorting room" (chosen by Ro, 2026-12-12; full record in `DESIGN.md` at the repo root). The app is an achromatic ledger: the chrome holds no colour, the primary button is near-black, and evergreen marks data only (confidence, citations, deadline postmarks). Workspaces are coded mint (personal) and pink (business). Flat cards with one hairline border, no gradients, no blur, shadows only on floating elements.
+"Sorting room" (chosen by Ro, 2026-12-12; full record in `DESIGN.md` at the repo root). The colors changed to "Shades of blue with sand" on 2026-12-28. The app is a quiet ledger: the primary button is midnight, and deep blue marks data only (confidence, citations, deadline postmarks). Workspaces are coded sand (personal) and sky (business). Flat cards with one hairline border, no gradients, no blur, shadows only on floating elements.
 
 ## Tokens
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--bg` | `#f2f5f2` | `#111312` | App background (sage) |
-| `--surface` | `#ffffff` | `#171a19` | Cards, inputs |
-| `--surface-2 / -3` | `#eef1ee / #e4e9e4` | `#1d201f / #252928` | Hover, selected, wells |
-| `--border / -strong` | `#e1e6e1 / #cdd4cd` | `#2a2e2c / #3a3f3c` | Hairlines, button edges |
-| `--control-border` | `#7f8781` | `#737a76` | The edge of every field. At least 3:1, so a field is visible as a field |
-| `--text / -2 / -3` | `#0f1211 / #555c57 / #626964` | `#eceeed / #a8aeab / #949a96` | Primary, secondary, tertiary text. All pass 4.5:1 |
-| `--primary` | `#121514` | `#eceeed` | Primary buttons, scan button |
-| `--accent` | `#1f5f4f` | `#5fb39a` | Data: confidence, deadline stamps, citations. Also text links and focus |
-| `--mint / --pink` | `#c3edce / #f8c7c9` | `#2c4a35 / #4d2f31` | Personal / business workspace identity |
+| `--bg` | `#f1f5f8` | `#0f131b` | App background (cool paper) |
+| `--surface` | `#ffffff` | `#161b25` | Cards, inputs |
+| `--surface-2 / -3` | `#ecf1f5 / #e0e7ee` | `#1c222e / #252d3b` | Hover, selected, wells |
+| `--border / -strong` | `#dde4ea / #c7d1da` | `#2a3240 / #3b4555` | Hairlines, button edges |
+| `--control-border` | `#7a8590` | `#717c8d` | The edge of every field. At least 3:1, so a field is visible as a field |
+| `--text / -2 / -3` | `#10151d / #525b66 / #5c6671` | `#ebeff4 / #a7b0bd / #929dac` | Primary, secondary, tertiary text. All pass 4.5:1 |
+| `--primary` | `#17213b` | `#ebeff4` | Primary buttons, scan button |
+| `--accent` | `#27456a` | `#85bcd2` | Data: confidence, deadline stamps, citations. Also text links and focus |
+| `--personal / --business` | `#e6d6bb / #b7d8e4` | `#554a35 / #2a4c5b` | Personal / business workspace identity |
 | `--ok / --warn / --danger / --info` | green / amber / red / blue with `-soft` fills | lighter tints | Status only, never decoration |
 | `--fs-xs … --fs-xl` | 12, 13, 15, 16, 22, 26 px | same | The type scale. 12 is for short labels, never for a sentence someone must act on |
 | `--s1 … --s8` | 4, 8, 12, 16, 20, 24, 32 px | same | Spacing, on a 4 px grid |
@@ -47,7 +47,7 @@ All in `web/src/components/`. Use these before writing new markup.
 | `SkeletonList`, `ErrorState`, `StaleNotice`, `Empty` | `states.tsx` | The four states below |
 | `I.*` | `icons.tsx` | One stroke icon set. Decorative icons are `aria-hidden`; icon-only buttons have a label |
 
-**Postmark.** Solid evergreen ring: a confirmed deadline. Red ring: overdue. Dashed amber ring: the date is not confirmed. The row always says the same thing in words.
+**Postmark.** Solid deep blue ring: a confirmed deadline. Red ring: overdue. Dashed amber ring: the date is not confirmed. The row always says the same thing in words.
 
 **Provenance chip.** `extracted` (green), `inferred` (blue), `edited` (neutral). This is the visual contract for "facts vs interpretations".
 

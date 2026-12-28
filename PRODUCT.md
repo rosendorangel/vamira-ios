@@ -39,7 +39,7 @@ Phone camera capture (multi-page), drag-and-drop upload, library with list, grid
 ## Brand Commitments
 
 - Name: Vamira. The product replaced the working name FolioIQ.
-- Mark: "Page in the V", a V that is also a pocket with a page in it (Ro, 2026-12-28). Evergreen `#1f5f4f` is the established accent.
+- Logo: the name, with a rounded V that is also a pocket with a page in it (Ro, 2026-12-28). Colors: shades of blue with sand. Deep blue `#27456a` is the accent.
 - Domain: vamira.app.
 
 ## Evidence on Hand

@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 're
 import { api } from '../api';
 import { useApp, useTheme } from '../state';
 import { I } from '../icons';
-import { BrandMark } from './ui';
+import { BrandMark, Logo } from './Logo';
 import { Dialog } from './Dialog';
 
 type Item = { to: string; label: string; icon: keyof typeof I; planned?: boolean };
@@ -68,7 +68,7 @@ export default function Layout() {
     <div className="shell">
       <a className="skip-link" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
       <aside className="sidebar" aria-label="Sidebar">
-        <div className="brand"><BrandMark />Vamira</div>
+        <div className="brand"><Logo /></div>
         <WorkspaceSwitch />
         <nav aria-label="Main"><NavItems items={PRIMARY} /><div className="nav-sep" /><NavItems items={SECONDARY} /></nav>
         <div className="sidebar-foot">
@@ -80,7 +80,7 @@ export default function Layout() {
         </div>
       </aside>
       <header className="mobile-top">
-        <div className="brand"><BrandMark /><span>Vamira</span></div>
+        <div className="brand"><Logo height={28} /><BrandMark size={28} /></div>
         <WorkspaceSwitch />
         <button className="btn ghost icon" onClick={() => setMenu(true)} aria-label="Menu" aria-haspopup="dialog"><I.menu width={22} height={22} aria-hidden="true" /></button>
       </header>

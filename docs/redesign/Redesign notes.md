@@ -16,13 +16,13 @@
 
 ### Where the brief and the project differ
 - The brief describes "Sorting room". That design was already gone: the site became "Opened mail" earlier the same day. This redesign replaces it.
-- The logo is "Page in the V", approved the same day. It is unchanged, wordmark included.
-- The app keeps its quiet black, white and grey theme, and Bricolage Grotesque.
+- The logo is "Page in the V", approved the same day. Ro then asked for rounder edges, the V used as the V of the name, and colors that suit blue. Ro chose Quicksand lettering and "Shades of blue with sand" from three options each, seen on the real page.
+- The app keeps its quiet layout and Bricolage Grotesque, and takes the same blues.
 - Email forwarding, cloud import, shared workspaces, payment tracking and an App Store app don't exist, so the site lists them as "Not yet". Reminders go to Tasks and a private calendar link only.
 
 ## Creative decision
 
-One invoice stays recognisable from paper to checked answer. The folded corner and the evergreen source mark are the only recurring details.
+One invoice stays recognisable from paper to checked answer. The folded corner and the deep blue source mark are the only recurring details.
 
 Three studies used the same words (`captures/hero study 1–3.webp`):
 1. **Type-led.** One-line headline over a wide stage. Clearest at every size. Chosen as the base.
@@ -40,10 +40,10 @@ One lesson from each benchmark site:
 |---|---|---|
 | Midnight: ink, buttons, sample section | `#17213b` | white 15.9 |
 | Ivory: page | `#fcfaf4` | ink 15.3, muted 6.6 |
-| Lavender: stage, start (decorative only) | `#e7e3f7` | ink 12.7 |
-| Evergreen: the selected source, privacy section | `#1f5f4f` | white 7.5 |
-| Mint: Personal, always beside the word | `#c3edce` | ink 12.4 |
-| Pink: Business, always beside the word | `#f8c7c9` | ink 10.6 |
+| Pale sky: stage, start (decorative only) | `#d6e8ef` | ink 12.6 |
+| Deep blue: the selected source, privacy section | `#27456a` | white 9.8 |
+| Sand: Personal, always beside the word | `#e6d6bb` | ink 11.2 |
+| Sky: Business, always beside the word | `#b7d8e4` | ink 10.6 |
 | Amber: needs review | `#8f5a00` on `#fbf0dc` | 5.1 |
 
 Type: Instrument Sans for everything, Instrument Serif italic only for "See the page." Both are self-hosted under the Open Font License. Rows of numbers use tabular figures.
@@ -59,7 +59,7 @@ Five seconds, one timeline, in `site/main.js`. The page's own markup is the last
 | 1.6–2.3 | The papers settle into named rows |
 | 2.3–3.1 | The due date becomes a reminder |
 | 3.1–3.9 | The total becomes a fact and the invoice opens again |
-| 3.9–5.0 | The question is asked, the answer arrives and its source turns solid evergreen |
+| 3.9–5.0 | The question is asked, the answer arrives and its source turns solid deep blue |
 
 - Plays once when it comes into view and pauses off screen. The button says "Skip" while playing, then "Replay".
 - Touching the example, using the keyboard in it, resizing, or pressing "Try a sample document" ends it at once.

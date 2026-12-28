@@ -1,23 +1,23 @@
 # Vamira design
 
-*Author: Rosendo Rangel · Logo: "Page in the V", 2026-12-28 · Website: "Paper to proof", 2026-12-28 · App: "achromatic ledger", 2026-12-12*
+*Author: Rosendo Rangel · Logo: "Rounded V name" and color theme "Shades of blue with sand", 2026-12-28 · Website: "Paper to proof", 2026-12-28 · App: "achromatic ledger", 2026-12-12*
 
 ## The world
 
-One paper stays recognisable from the pile to a checked answer. A question gets a value, and the value points back to the words on the page. The logo is **a pocket cut in a V with a page standing in it**. Pages have one folded corner (top right).
+One paper stays recognisable from the pile to a checked answer. A question gets a value, and the value points back to the words on the page. The logo is the name itself: **its V is a pocket with a page standing in it, followed by "amira"**. Every corner is rounded. Pages have one folded corner (top right).
 
 ## Shared tokens
 
 | Role | Value | Where |
 |---|---|---|
-| Mark | "Page in the V": evergreen V `#1f5f4f`, leaf page `#62c08c`; on dark, white V and mint page. Small cut (wider gap) at 48 px and below. The wordmark is outlined, never typed. Source set: project files `vamira-logo/Page in the V/` | `BrandMark` in `web/src/components/ui.tsx`, `web/public/`, `site/`, `ios-app/` |
+| Logo | Deep blue V `#27456a`, sky page `#85bcd2`, pale fold `#d3e9f1`, midnight letters; on dark, V and letters are white. Letters are Quicksand Bold (SIL Open Font License), outlined, never typed. In running text the name is typed normally. The V alone is only for square spots. Source set: project files `vamira-logo/Rounded V name/` | `web/src/components/Logo.tsx`, `#logo` in `site/index.html`, `web/public/`, `site/`, `ios-app/` |
 | Typeface | Site: Instrument Sans, plus Instrument Serif italic for "See the page." only (`site/fonts/`). App: Bricolage Grotesque | |
-| Ground | Ivory `#fcfaf4` on the site, `#f2f5f2` in the app | Page background |
-| Ink | Midnight `#17213b` on the site, `#0f1211` in the app | Text, primary buttons |
-| Muted | `#505a73` site, `#555c57` app | Secondary text, never lighter than 4.5:1 |
-| Evergreen | `#1f5f4f` | The mark, and **the selected source** on the site and in the app |
-| Lavender | `#e7e3f7` | Site only, decorative. Never a status |
-| Mint, pink | `#c3edce`, `#f8c7c9` | Personal, Business. Always beside the word |
+| Ground | Ivory `#fcfaf4` on the site, cool paper `#f1f5f8` in the app | Page background |
+| Ink | Midnight `#17213b` on the site; in the app, text `#10151d` and buttons `#17213b` | Text, primary buttons |
+| Muted | `#505a73` site, `#525b66` app | Secondary text, never lighter than 4.5:1 |
+| Deep blue | `#27456a` (`#85bcd2` on dark) | The V, and **the selected source** on the site and in the app |
+| Pale sky | `#d6e8ef` | Site only, decorative. Never a status |
+| Sand, sky | `#e6d6bb`, `#b7d8e4` | Personal, Business. Always beside the word |
 
 ## Website (Persuade, "Paper to proof")
 
@@ -31,17 +31,19 @@ One paper stays recognisable from the pile to a checked answer. A question gets 
 
 ## App (Operate, "achromatic ledger")
 
-- Chrome holds no colour. The primary button is near-black; evergreen goes only on data.
-- Deadlines are drawn as postmarks (`.date-chip`): an evergreen ring with the month and day. Red ring when overdue, dashed amber when the date is not confirmed; the words beside it say the same.
+- Chrome holds no colour. The primary button is midnight; deep blue goes only on data.
+- Deadlines are drawn as postmarks (`.date-chip`): a deep blue ring with the month and day. Red ring when overdue, dashed amber when the date is not confirmed; the words beside it say the same.
 - A screen that failed to load must say so. It must never look empty or caught up.
-- The workspace switcher shows a mint or pink dot, so you always know which drawer you're in.
+- The workspace switcher shows a sand or sky dot, so you always know which drawer you're in.
 - Section titles are sentence case at 16px; no tracked uppercase labels.
-- A source opens with its quote above the page and a way back to the answer. The words are marked solid evergreen in the Text view.
+- A source opens with its quote above the page and a way back to the answer. The words are marked solid deep blue in the Text view.
 - Where a value came from is said plainly: read, worked out, by you.
 - The conversation belongs to one workspace. Switching clears it and drops any reply still on its way.
-- Links in running text are evergreen and underlined. They and the focus ring are the only evergreen that is not data.
+- Links in running text are deep blue and underlined. They and the focus ring are the only deep blue that is not data.
 - Cards are flat (border, no shadow). Only floating things (ask bar, composer, toast) cast a shadow. No blur.
-- Dark theme stays true neutral; mint and pink become deep tints.
+- Dark theme uses blue-black surfaces and sky `#85bcd2` as the accent; sand and sky become deep tints.
+
+The palette starts from combination 167 in the Japanese color book (pale king's blue, ecru, Vandar Poel's blue), adjusted for contrast.
 
 ## Checks
 
