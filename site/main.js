@@ -1,15 +1,15 @@
-// vamira.app: opening letters, the value tabs, sample questions, the recording, arrivals and the early-access email.
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const byId = (id) => document.getElementById(id);
+// vamira.app: the opening story, the hands-on sample, the unclear date, the two workspaces, the source viewer and the early-access email.
+import { DOCS, FACTS, LIBRARY, QUESTIONS, esc, pageHTML, search } from './sample.js';
 
-// Arrow keys and one tab stop for a set of radio buttons or tabs.
-function choices(buttons, attr, pick) {
-  const set = (b) => {
-    buttons.forEach((x) => { x.setAttribute(attr, String(x === b)); x.tabIndex = x === b ? 0 : -1; });
-    pick(b);
-  };
+const byId = (id) => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const EASE = 'cubic-bezier(.2, .7, .2, 1)';
+
+// Arrow keys and one tab stop for a set of radio buttons.
+function choices(buttons, pick) {
+  const set = (b) => { buttons.forEach((x) => { x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1; }); pick(b); };
   buttons.forEach((b, i) => {
-    b.tabIndex = b.getAttribute(attr) === 'true' ? 0 : -1;
+    b.tabIndex = b.getAttribute('aria-checked') === 'true' ? 0 : -1;
     b.addEventListener('click', () => set(b));
     b.addEventListener('keydown', (e) => {
       const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -21,80 +21,197 @@ function choices(buttons, attr, pick) {
   });
 }
 
-// ---- Hero: sample letters (made-up) ----
+// ---- Source viewer. The native dialog keeps focus inside and hands it back to the link that opened it ----
 (() => {
-  const first = byId('letter-body').innerHTML;
-  const DOCS = {
-    bill: { kind: 'personal', letter: first, title: 'Electric bill, December', file: '2026-12-15_Cascade-Electric-Utilities_Utility-bill.pdf', dest: 'Utilities, Personal', when: ['Pay by', '20 Jan 2027'] },
-    car: {
-      kind: 'personal', title: 'Car registration, Subaru Outback', file: '2026-02-10_State-Department-of-Motor-Vehicles_Registration.pdf', dest: 'Vehicles, Personal', when: ['Expires', '28 Feb 2027'],
-      letter: '<p class="letter__from">State Department of Motor Vehicles</p><p class="letter__addr">Vehicle registration card<br>Jordan Avery</p><dl><div><dt>Vehicle</dt><dd>2022 Subaru Outback</dd></div><div><dt>Issued</dt><dd>10 Feb 2026</dd></div><div class="letter__big"><dt>Plate</dt><dd><mark>8KXR214</mark></dd></div><div class="letter__big"><dt>Expires</dt><dd><mark>28 Feb 2027</mark></dd></div></dl>',
-    },
-    lease: {
-      kind: 'business', title: 'Office lease, Harbor Street', file: '2026-06-01_Harbor-Street-Properties_Lease.pdf', dest: 'Leases, Business', when: ['Give notice by', '2 Mar 2027'],
-      letter: '<p class="letter__from">Harbor Street Properties</p><p class="letter__addr">Office lease<br>Tenant: Avery Consulting LLC</p><dl><div><dt>Premises</dt><dd>18 Harbor Street, Suite 4</dd></div><div><dt>Begins</dt><dd>1 Jun 2026</dd></div><div class="letter__big"><dt>Rent</dt><dd><mark>$2,450 a month</mark></dd></div><div class="letter__big"><dt>Ends</dt><dd><mark>31 May 2027</mark></dd></div></dl>',
-    },
+  const dlg = byId('viewer'), body = byId('v-body');
+  let opener;
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest?.('[data-open]');
+    const f = link && FACTS[link.dataset.open];
+    if (!f) return;
+    opener = link;
+    const pages = DOCS[f.doc].pages;
+    byId('v-title').textContent = DOCS[f.doc].title;
+    byId('v-where').textContent = `Showing page ${f.page} of ${pages.length}`;
+    body.innerHTML = pages.map((_, i) => `<div class="sheet"><div class="paper" role="group" aria-label="Page ${i + 1}"><div class="pg">${pageHTML(f.doc, i + 1, i + 1 === f.page ? f.id : '')}</div><p class="pg-no">Page ${i + 1} of ${pages.length}</p></div></div>`).join('');
+    dlg.showModal();
+    const hit = body.querySelector('.is-on');
+    hit.scrollIntoView({ block: 'center', behavior: 'instant' });
+    hit.setAttribute('role', 'mark'); hit.tabIndex = -1; hit.focus({ preventScroll: true });
+  });
+  byId('v-back').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('close', () => { body.textContent = ''; opener?.focus({ preventScroll: true }); });
+})();
+
+// ---- From paperwork to proof: five seconds on one timeline. The page's own markup is the last frame, so ending early is always safe ----
+(() => {
+  const stage = byId('stage'), inner = stage.querySelector('.stage__in'), replay = byId('replay');
+  const root = document.documentElement;
+  const TOTAL = 5000, at = (s) => s / 5;
+  let running = [], onScreen = false, played = false;
+
+  const finish = () => { running.forEach((a) => a.cancel()); running = []; replay.textContent = 'Replay'; };
+  const $ = (s) => inner.querySelector(s);
+  /** frames: [seconds, styles]. Before the first frame its styles hold, after the last one the page's own styles do. */
+  const run = (el, frames, pseudoElement) => {
+    if (!el) return;
+    const kf = frames.map(([s, st]) => ({ easing: EASE, ...st, offset: at(s) }));
+    if (kf[0].offset > 0) kf.unshift({ ...kf[0], offset: 0, easing: 'linear' });
+    if (kf.at(-1).offset < 1) kf.push({ ...kf.at(-1), offset: 1 });
+    running.push(el.animate(kf, { duration: TOTAL, pseudoElement }));
   };
-  const hero = byId('sort');
-  let timer;
-  const fill = (d) => {
-    hero.dataset.kind = d.kind;
-    byId('letter-body').innerHTML = d.letter;
-    byId('r-title').textContent = d.title; byId('r-file').textContent = d.file; byId('r-dest').textContent = d.dest;
-    byId('r-when-l').textContent = d.when[0]; byId('r-when').textContent = d.when[1];
-  };
-  choices([...hero.querySelectorAll('[data-doc]')], 'aria-checked', (b) => {
-    const d = DOCS[b.dataset.doc];
-    clearTimeout(timer);
-    if (reduce) { fill(d); return; }
-    hero.classList.add('is-in-pocket');
-    timer = setTimeout(() => { fill(d); requestAnimationFrame(() => requestAnimationFrame(() => hero.classList.remove('is-in-pocket'))); }, 380);
+
+  function play() {
+    finish();
+    const wide = getComputedStyle($('.filed')).display !== 'none';
+    const S = inner.getBoundingClientRect(), A = $('.sheet--a'), a = A.getBoundingClientRect();
+    const rel = (r) => ({ x: r.left - a.left, y: r.top - a.top, w: r.width });
+    const slot = (name) => { const r = rel($(`[data-slot=${name}]`).getBoundingClientRect()); return `translate(${r.x}px, ${r.y}px) rotate(0deg) scale(${r.w / a.width})`; };
+    const fact = (id) => A.querySelector(`[data-fact=${id}]`);
+
+    if (wide) {
+      // Papers fan out in the middle, the invoice comes forward and is read, then all three settle into named rows.
+      const mid = (S.width - a.width) / 2 - (a.left - S.left);
+      const put = (dx, dy, deg, s) => `translate(${mid + dx}px, ${dy}px) rotate(${deg}deg) scale(${s})`;
+      const pile = put(a.width * .17, 70, 0, .66);
+      run(A, [[0, { transform: pile }], [.7, { transform: put(a.width * .17, 58, -2, .68) }], [1.05, { transform: put(0, 0, 0, 1) }], [1.55, { transform: put(0, 0, 0, 1) }], [2.15, { transform: slot('a') }], [3.15, { transform: slot('a') }], [3.85, { transform: 'none' }]]);
+      run($('.sheet--b'), [[0, { opacity: 1, transform: pile }], [.7, { opacity: 1, transform: put(-a.width * .3, 104, -13, .62) }], [1.5, { opacity: 1, transform: put(-a.width * .36, 110, -13, .62) }], [2.15, { opacity: 1, transform: slot('b') }], [3.1, { opacity: 1, transform: slot('b') }], [3.4, { opacity: 0, transform: slot('b') }]]);
+      run($('.sheet--c'), [[0, { opacity: 1, transform: pile }], [.7, { opacity: 1, transform: put(a.width * .74, 66, 11, .62) }], [1.5, { opacity: 1, transform: put(a.width * .82, 70, 11, .62) }], [2.15, { opacity: 1, transform: slot('c') }], [3.1, { opacity: 1, transform: slot('c') }], [3.4, { opacity: 0, transform: slot('c') }]]);
+      run($('.filed'), [[1.9, { opacity: 0 }], [2.25, { opacity: 1 }], [3.1, { opacity: 1 }], [3.4, { opacity: 0 }]]);
+    } else {
+      run(A, [[0, { transform: 'translateY(46px) rotate(-3deg)' }], [.7, { transform: 'none' }]]);
+    }
+
+    run($('.scan'), [[wide ? 1 : .7, { opacity: 0, transform: 'translateY(-130px)' }], [wide ? 1.05 : .75, { opacity: 1, transform: 'translateY(-130px)', easing: 'cubic-bezier(.4, 0, .6, 1)' }], [1.5, { opacity: 1, transform: `translateY(${A.offsetHeight - 60}px)` }], [1.58, { opacity: 0, transform: `translateY(${A.offsetHeight - 60}px)` }]]);
+    // The value itself keeps its place on the paper. Its highlight appears as the scan passes and turns solid when it becomes the source.
+    const plain = { backgroundColor: 'rgb(31 95 79 / 0)', color: '#17213b' }, read = { backgroundColor: 'rgb(31 95 79 / .16)', color: '#17213b' };
+    run(fact('total'), [[1.2, plain], [1.32, read], [3.9, read], [4.4, plain]]);
+    run(fact('due'), [[1.26, plain], [1.38, read], [4.1, read], [4.55, { backgroundColor: '#1f5f4f', color: '#fff' }]]);
+    run(A.querySelector('.pg-head'), [[1.05, { color: '#17213b' }], [1.2, { color: '#1f5f4f' }], [1.7, { color: '#17213b' }]]);
+
+    // A value lifts off the paper (or its row) into the card that uses it.
+    const lift = (card, from, start) => {
+      const c = $(card), end = c.getBoundingClientRect(), o = $(from)?.getBoundingClientRect() ?? end;
+      const x = wide ? o.left - end.left : 0, y = wide ? o.top - end.top : -36;
+      run(c, [[start, { opacity: 0, transform: `translate(${x}px, ${y}px) scale(${wide ? .55 : 1})`, transformOrigin: '0 0' }], [start + .22, { opacity: 1 }], [start + .8, { opacity: 1, transform: 'none', transformOrigin: '0 0' }]]);
+    };
+    lift('.reminder', '[data-from=due]', 2.3);
+    lift('.factline', '[data-from=total]', 3.1);
+    run($('.bubble'), [[3.95, { opacity: 0, transform: 'translateY(12px)' }], [4.2, { opacity: 1, transform: 'none' }]]);
+    run($('.answer'), [[4.3, { opacity: 0, transform: 'translateY(14px)' }], [4.7, { opacity: 1, transform: 'none' }]]);
+
+    root.classList.remove('will-play');
+    replay.textContent = 'Skip';
+    const mine = running;
+    // All share one start, so they are one timeline. When the longest ends the page is simply itself.
+    Promise.all(mine.map((x) => x.finished)).then(() => { if (running === mine) finish(); }, () => {});
+    if (!onScreen) running.forEach((x) => x.pause());
+  }
+
+  if (!stage.animate || !('IntersectionObserver' in window)) { root.classList.remove('will-play'); return; }
+  replay.hidden = false;
+  replay.addEventListener('click', () => (running.length ? finish() : (onScreen = true, play())));
+  // Anyone who reaches for the example gets the finished one at once.
+  for (const type of ['pointerdown', 'keydown']) stage.addEventListener(type, (e) => { if (e.target !== replay && running.length) finish(); });
+  document.querySelector('[data-try]').addEventListener('click', finish);
+  let width = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; finish(); } });
+  calm.addEventListener('change', () => { if (calm.matches) finish(); });
+  new IntersectionObserver(([x]) => {
+    onScreen = x.isIntersecting;
+    if (onScreen && !played) { played = true; if (calm.matches) root.classList.remove('will-play'); else document.fonts.ready.then(play); }
+    else running.forEach((a) => (onScreen ? a.play() : a.pause()));
+  }, { threshold: .15 }).observe(stage);
+})();
+
+// ---- Hands-on sample ----
+(() => {
+  const out = byId('ask-out'), page = byId('ask-page');
+  let shown = FACTS.due.page;
+  choices([...document.querySelectorAll('[data-q]')], (b) => {
+    const q = QUESTIONS.find((x) => x.id === b.dataset.q), f = FACTS[q.fact];
+    out.innerHTML = `<p class="out__big">${esc(q.big())}</p><p>${esc(q.a)}</p><button class="cite" type="button" data-open="${f.id}"><b>Page ${f.page}</b> ${esc(f.quote)}</button>`;
+    page.innerHTML = pageHTML(f.doc, f.page, f.id);
+    byId('ask-no').textContent = `Page ${f.page} of ${DOCS[f.doc].pages.length}`;
+    if (f.page !== shown && !calm.matches) page.animate([{ opacity: 0, transform: `translateX(${f.page > shown ? 24 : -24}px)` }, { opacity: 1, transform: 'none' }], { duration: 180, easing: EASE });
+    shown = f.page;
   });
 })();
 
-// ---- Read, worked out, changed by you ----
-choices([...document.querySelectorAll('.how-known [role=tab]')], 'aria-selected', (b) => { byId('work-field').dataset.show = b.dataset.show; });
-
-// ---- Sample questions ----
+// ---- The unclear date, with the same three choices as the app ----
 (() => {
-  const out = byId('ask-out');
-  const ANSWERS = {
-    car: out.innerHTML,
-    fridge: '<p class="ask__a">Yes, until 14 June 2028. Parts and labor are covered.</p><figure class="cite"><figcaption>Coastline Appliance receipt, page&nbsp;1</figcaption><blockquote>Frostline 28 cu ft refrigerator. <mark>Manufacturer warranty: 2 years parts and labor. Warranty expires <span class="nb">2028-06-14.</span></mark></blockquote></figure>',
-    dental: '<p class="ask__a">I couldn’t find that in your documents.</p><p class="ask__none">No page here mentions a dental plan, so Vamira doesn’t guess. Add the policy and ask again.</p>',
+  const body = byId('rv-body'), acts = byId('rv-acts'), form = byId('rv-form'), input = byId('rv-input'), badge = document.querySelector('#review .badge');
+  const row = byId('rv-row'), date = byId('rv-date'), how = byId('rv-how');
+  const start = { body: body.innerHTML, acts: acts.innerHTML };
+  const say = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const settle = (value, note, html) => {
+    form.hidden = true; acts.hidden = false; row.classList.remove('is-unsure'); badge.textContent = 'Date settled'; badge.classList.add('is-done');
+    date.textContent = value; how.textContent = note; body.innerHTML = html;
+    acts.innerHTML = '<button class="btn btn--small btn--line" type="button" data-rv="again">Start again</button>';
+    acts.firstElementChild.focus({ preventScroll: true });
   };
-  choices([...document.querySelectorAll('[data-q]')], 'aria-checked', (b) => { out.innerHTML = ANSWERS[b.dataset.q]; });
+  const confirm = (iso, note) => {
+    const [month, day] = say(iso).split(/[ ,]+/);
+    settle(say(iso), note, `<div class="reminder"><span class="stamp" aria-hidden="true">${month.slice(0, 3)}<b>${day}</b></span><p><b>Renewal</b><span>Now it can go in your reminders, ${say(iso)}</span></p></div>`);
+  };
+  byId('review').addEventListener('click', (e) => {
+    const what = e.target.closest('[data-rv]')?.dataset.rv;
+    if (what === 'confirm') confirm('2027-04-05', 'Confirmed by you');
+    if (what === 'none') settle('None', 'Your choice', '<p>Kept as a document only. No reminder is made.</p>');
+    if (what === 'change') { acts.hidden = true; form.hidden = false; input.focus(); }
+    if (what === 'cancel') { form.hidden = true; acts.hidden = false; byId('rv-err').textContent = ''; acts.querySelector('[data-rv=change]').focus(); }
+    if (what === 'again') {
+      body.innerHTML = start.body; acts.innerHTML = start.acts; row.classList.add('is-unsure'); date.textContent = 'April 5, 2027?'; how.textContent = 'Not confirmed';
+      badge.textContent = 'Needs your review'; badge.classList.remove('is-done'); input.value = '2027-05-04'; acts.firstElementChild.focus({ preventScroll: true });
+    }
+  });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ok = input.checkValidity();
+    byId('rv-err').textContent = ok ? '' : 'Enter a full date from 2027 to 2030.';
+    input.setAttribute('aria-invalid', String(!ok));
+    if (ok) confirm(input.value, 'Changed by you'); else input.focus();
+  });
 })();
 
-// ---- The recording: plays only while on screen, and can be paused ----
+// ---- Two workspaces. Each search remembers which workspace asked; a switch makes any reply still on its way void ----
 (() => {
-  const clip = byId('clip'), btn = byId('clip-toggle');
-  let wanted = !reduce;
-  const label = () => { btn.textContent = clip.paused ? 'Play' : 'Pause'; };
-  clip.addEventListener('play', label); clip.addEventListener('pause', label);
-  btn.addEventListener('click', () => { wanted = clip.paused; if (wanted) clip.play().catch(label); else clip.pause(); });
-  new IntersectionObserver(([x]) => { if (x.isIntersecting && wanted) clip.play().catch(label); else clip.pause(); }, { threshold: .25 }).observe(clip);
+  const field = byId('workspaces'), form = byId('find'), input = byId('find-q'), say = byId('find-say'), list = byId('find-list'), tries = byId('find-tries');
+  let ws = 'Personal', turn = 0;
+  const show = (docs) => { list.innerHTML = docs.map((d) => `<li><i class="thumb"></i><span><b>${esc(d.title)}</b>${esc(d.category)}</span>${d.review ? '<em class="badge">Needs your review</em>' : ''}</li>`).join(''); };
+  const all = (lead = '') => { show(LIBRARY[ws].docs); say.textContent = `${lead}${LIBRARY[ws].docs.length} documents in ${ws}`; };
+  const find = () => {
+    const q = input.value.trim(), mine = ++turn;
+    if (!q) { all(); return; }
+    list.textContent = ''; say.textContent = `Searching ${ws}…`;
+    setTimeout(() => {
+      if (mine !== turn) return;
+      const hits = search(ws, q);
+      show(hits);
+      say.textContent = hits.length ? `${hits.length} of ${LIBRARY[ws].docs.length} in ${ws} match “${q}”` : `Nothing in ${ws} matches “${q}”. Only ${ws} was searched.`;
+    }, 420);
+  };
+  form.addEventListener('submit', (e) => { e.preventDefault(); find(); });
+  input.addEventListener('input', () => { if (!input.value) find(); });
+  tries.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { input.value = b.textContent; find(); } });
+  choices([...document.querySelectorAll('.seg [data-ws]')], (b) => {
+    if (b.dataset.ws === ws) return;
+    turn++; ws = b.dataset.ws;
+    const had = !!input.value; input.value = '';
+    field.dataset.ws = ws; byId('find-ws').textContent = ws;
+    tries.innerHTML = `<span>Try</span> ${LIBRARY[ws].suggestions.map((s) => `<button type="button">${esc(s)}</button>`).join(' ')}`;
+    all(had ? 'Last search cleared. ' : '');
+  });
 })();
 
-// ---- Arrivals: each part of a section once, in reading order. Nothing is hidden without this script ----
-if (!reduce && 'IntersectionObserver' in window) {
-  const parts = document.querySelectorAll('h2, .how-known, .sheet, .slip, .ask__qs, .ask__out, .hand__pocket, .year__head li, .pocket, .shot, .trust__head p, .trust dl > div, .faq__list > div, .mail');
-  const io = new IntersectionObserver((seen) => {
-    seen.filter((x) => x.isIntersecting).forEach((x, i) => {
-      x.target.style.setProperty('--wait', `${Math.min(i, 6) * 70}ms`);
-      x.target.classList.add('is-here'); io.unobserve(x.target);
-    });
-  }, { rootMargin: '0px 0px -8% 0px' });
-  parts.forEach((el) => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('arrive'); io.observe(el); } });
-}
-
-// ---- Early access: address the envelope, then open an email ----
+// ---- Early access: opens an email with the choices filled in ----
 (() => {
   const form = byId('start-form');
   const sync = () => {
-    byId('mail-name').textContent = form.ws.value.trim() || 'Your workspace';
-    byId('mail-kind').textContent = `${form.kind.value} papers`;
-    byId('start').dataset.kind = form.kind.value;
+    byId('tab-name').textContent = form.ws.value.trim() || 'Your workspace';
+    byId('tab-kind').className = `ws ws--${form.kind.value.toLowerCase()}`;
+    byId('tab-kind').lastElementChild.textContent = `${form.kind.value} workspace`;
   };
   form.addEventListener('input', sync); sync();
   form.addEventListener('submit', (e) => {

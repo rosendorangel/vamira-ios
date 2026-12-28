@@ -3,205 +3,212 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vamira: every letter, sorted</title>
-<meta name="description" content="Vamira is a document manager that reads what you photograph, names it, files it in the right workspace, finds the date that matters and answers questions with the page it came from.">
-<meta name="theme-color" content="#123f35">
-<meta property="og:title" content="Vamira: every letter, sorted">
-<meta property="og:description" content="Photograph a bill, letter or receipt. Vamira reads it, names it, files it and remembers the date that matters.">
+<title>Vamira: find the answer, see the page</title>
+<meta name="description" content="Vamira turns a pile of paperwork into searchable files, deadlines and answers you can check on the original page. Personal and business papers stay apart.">
+<meta name="theme-color" content="#fcfaf4">
+<link rel="canonical" href="https://vamira.app/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Vamira: find the answer, see the page">
+<meta property="og:description" content="Searchable files, deadlines and answers you can check on the original page.">
 <meta property="og:image" content="https://vamira.app/img/og.jpg">
 <meta property="og:url" content="https://vamira.app/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preload" href="fonts/familjen-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<!-- Marks the page as able to play the opening story, before first paint. Without this script everything shows in its finished state. -->
+<script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&Element.prototype.animate&&window.IntersectionObserver)document.documentElement.classList.add('will-play')</script>
+<script type="module" src="main.js"></script>
 </head>
-<body>
+<body id="top">
 <a class="skip" href="#main">Skip to content</a>
 
 <svg width="0" height="0" class="defs" aria-hidden="true">
   <symbol id="mark" viewBox="0 0 256 256"><path class="mark__v" d="M4 64H58L128 190 198 64H252L162 244H94Z"/><path class="mark__page" d="M80 12H152L176 36V64L128 150 80 64Z"/></symbol>
+  <symbol id="word" viewBox="0 -162 716 166"><path fill="currentColor" d="M47.2 0 1.7 -148.8V-150H33.4L70.5 -26.8H75.1L111.8 -150H142V-148.8L96.5 0ZM188.8 2.4Q172.8 2.4 162.4 -5.4Q152 -13.2 147 -26.8Q141.9 -40.4 141.9 -57.9Q141.9 -75.8 147.1 -89.3Q152.2 -102.8 162.6 -110.3Q173 -117.8 188.7 -117.8Q200.9 -117.8 208.7 -113Q216.5 -108.2 220.4 -100.4H225V-115.4H252.8V0H225V-15H220.4Q216.5 -7.7 208.8 -2.7Q201.1 2.4 188.8 2.4ZM196.5 -19.1Q208.5 -19.1 215.6 -29.5Q222.8 -40 222.8 -57.7Q222.8 -75.6 215.6 -85.9Q208.5 -96.3 196.5 -96.3Q185.5 -96.3 179.3 -86.6Q173.1 -76.9 173.1 -57.7Q173.1 -38.5 179.3 -28.8Q185.5 -19.1 196.5 -19.1ZM279.1 0V-115.4H306.9V-98.1H311.5Q314.7 -106.5 321.9 -112.4Q329 -118.3 342.3 -118.3Q354.3 -118.3 362.3 -113Q370.2 -107.7 374.4 -98.1H379Q382.5 -106.8 389.9 -112.5Q397.2 -118.3 410.1 -118.3Q428.7 -118.3 437.9 -106.1Q447.1 -94 447.1 -73.3V0H417V-68.2Q417 -80.3 413 -87Q409.1 -93.7 400.2 -93.7Q389.4 -93.7 383.8 -84.6Q378.1 -75.5 378.1 -62.3V0H348V-68.2Q348 -80.3 344.1 -87Q340.1 -93.7 331.3 -93.7Q320.7 -93.7 314.9 -84.6Q309.2 -75.5 309.2 -62.3V0ZM471.8 0V-115.4H501.9V0ZM486.8 -128.9Q478.8 -128.9 474.6 -133.2Q470.5 -137.4 470.5 -144.2Q470.5 -151 474.6 -155.3Q478.8 -159.5 486.8 -159.5Q494.9 -159.5 499 -155.3Q503.2 -151 503.2 -144.2Q503.2 -137.4 499 -133.2Q494.9 -128.9 486.8 -128.9ZM527.8 0V-115.4H555.3V-94.4H559.9Q561 -100.1 564.2 -105.1Q567.3 -110.2 573.8 -113.4Q580.4 -116.5 591.4 -116.5H597.3V-89.3H589.1Q572.7 -89.3 565.3 -81Q557.9 -72.6 557.9 -55.8V0ZM650.2 2.4Q634.2 2.4 623.8 -5.4Q613.4 -13.2 608.3 -26.8Q603.3 -40.4 603.3 -57.9Q603.3 -75.8 608.4 -89.3Q613.6 -102.8 624 -110.3Q634.3 -117.8 650 -117.8Q662.3 -117.8 670 -113Q677.8 -108.2 681.8 -100.4H686.4V-115.4H714.2V0H686.4V-15H681.8Q677.8 -7.7 670.1 -2.7Q662.4 2.4 650.2 2.4ZM657.8 -19.1Q669.8 -19.1 677 -29.5Q684.1 -40 684.1 -57.7Q684.1 -75.6 677 -85.9Q669.8 -96.3 657.8 -96.3Q646.9 -96.3 640.7 -86.6Q634.5 -76.9 634.5 -57.7Q634.5 -38.5 640.7 -28.8Q646.9 -19.1 657.8 -19.1Z"/></symbol>
 </svg>
 
-<header class="bar" id="top">
-  <a class="brand" href="#top" aria-label="Vamira home"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span>Vamira</span></a>
+<header class="bar">
+  <a class="brand" href="#top" aria-label="Vamira home"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><svg class="word" aria-hidden="true"><use href="#word"/></svg></a>
   <nav class="bar__nav" aria-label="Sections">
-    <a href="#work">How it reads</a>
-    <a href="#ask">Ask</a>
-    <a href="#look">The app</a>
-    <a href="#trust">Trust</a>
+    <a href="#ask">Try it</a>
+    <a href="#work">Unclear dates</a>
+    <a href="#workspaces">Workspaces</a>
+    <a href="#trust">Privacy</a>
     <a href="#questions">Questions</a>
   </nav>
-  <a class="btn btn--mint btn--small" href="#start">Get early access</a>
+  <a class="btn btn--small" href="#start">Get early access</a>
 </header>
 
 <main id="main">
 
-<!-- An envelope is opened, the letter is read, and the envelope becomes its record -->
-<section class="hero" id="sort" data-kind="personal">
+<!-- From paperwork to proof. The markup is the finished state; main.js plays the five seconds that lead to it. -->
+<section class="hero" id="sort">
+  <h1>Find the answer. <em>See the page.</em></h1>
   <div class="hero__copy">
-    <h1>Every letter, sorted.</h1>
-    <p class="hero__lede">Photograph a bill, a contract or a receipt. Vamira reads it, names it, files it and remembers the date that matters.</p>
+    <p class="hero__lede">Turn a pile of paperwork into searchable files, deadlines and answers you can check.</p>
     <div class="hero__actions">
-      <a class="btn btn--mint" href="#start">Get early access</a>
-      <a class="link" href="#work">See how it reads</a>
+      <a class="btn" href="#start">Get early access</a>
+      <a class="link" href="#ask" data-try>Try a sample document</a>
     </div>
-    <div class="pick">
-      <p id="pick-label">Open a sample letter</p>
-      <div class="pick__row" role="radiogroup" aria-labelledby="pick-label">
-        <button type="button" role="radio" aria-checked="true" data-doc="bill">Electric bill</button>
-        <button type="button" role="radio" aria-checked="false" data-doc="car">Car registration</button>
-        <button type="button" role="radio" aria-checked="false" data-doc="lease">Office lease</button>
+  </div>
+
+  <div class="stage" id="stage" role="group" aria-label="Guided example: one invoice, from paper to a checked answer">
+    <div class="stage__in">
+      <div class="sheet sheet--b" aria-hidden="true"><div class="paper"><p class="pg-head">Pine Street Supply</p><p>Receipt 30418</p><p class="pg-row"><span>Printer paper</span> <span>$31.25</span></p><p class="pg-row"><span>Shipping boxes</span> <span>$17.75</span></p><p class="pg-row"><span>Total paid</span> <span>$49.00</span></p></div></div>
+      <div class="sheet sheet--c" aria-hidden="true"><div class="paper"><p class="pg-head">Brightwater Holdings Inc.</p><p>May 28, 2027</p><p>Dear Jordan Avery,</p><p>This letter confirms that our consulting agreement continues on the same terms.</p></div></div>
+      <ul class="filed" aria-hidden="true">
+        <li><i class="thumb" data-slot="a"></i><span><b>North Mill Studio Print Invoice</b>Invoices</span><span class="filed__v"><b data-from="total">$248.60</b><span data-from="due">June 18, 2027</span></span></li>
+        <li><i class="thumb" data-slot="b"></i><span><b>Receipt from Pine Street Supply</b>Receipts &amp; expenses</span></li>
+        <li><i class="thumb" data-slot="c"></i><span><b>Consulting Agreement Continuation Letter</b>Contracts &amp; agreements</span></li>
+      </ul>
+      <div class="sheet sheet--a"><div class="paper"><div class="pg" data-page="invoice:2:due"><p class="pg-head">North Mill Studio</p><p class="pg-title">Invoice NM-2061, payment</p><p>Billed to: Avery Consulting LLC</p><p class="pg-row"><span>Total due</span> <span><span class="fact" data-fact="total">$248.60</span></span></p><p class="pg-row"><span>Payment due</span> <span><span class="fact is-on" data-fact="due">June 18, 2027</span></span></p><p class="pg-row"><span>Terms</span> <span>Net 30</span></p><p><span class="fact" data-fact="pay">Pay by bank transfer and quote NM-2061 so we can match your payment.</span></p><p>Questions about this invoice? Write to the studio at the address on page 1.</p></div><p class="pg-no">Page 2 of 2</p><i class="scan" aria-hidden="true"></i></div></div>
+
+      <div class="proof">
+        <p class="ws ws--business"><i></i>Business workspace</p>
+        <p class="bubble">When is payment due?</p>
+        <div class="answer">
+          <p class="answer__big">June 18, 2027</p>
+          <p class="answer__src">“Payment due June 18, 2027”</p>
+          <button class="cite" type="button" data-open="due"><b>Page 2</b> See it on the invoice</button>
+        </div>
+        <p class="factline"><span>Total due</span><b>$248.60</b><span class="how">Read on page 2</span></p>
+        <div class="reminder"><span class="stamp" aria-hidden="true">Jun<b>18</b></span><p><b>Payment due</b><span>In your reminders, June 18, 2027</span></p></div>
       </div>
     </div>
-  </div>
-
-  <div class="env">
-    <div class="env__flap" aria-hidden="true"></div>
-    <div class="env__letter" id="letter"><div class="letter" id="letter-body">
-      <p class="letter__from">Cascade Electric Utilities</p>
-      <p class="letter__addr">Jordan Avery<br>1420 Juniper Lane<br>Springfield, OR 97477</p>
-      <dl><div><dt>Account number</dt><dd>CE-4410-22</dd></div><div><dt>Service period</dt><dd>15 Nov to 14 Dec 2026</dd></div><div class="letter__big"><dt>Amount due</dt><dd><mark>$96.18</mark></dd></div><div class="letter__big"><dt>Pay by</dt><dd><mark>20 Jan 2027</mark></dd></div></dl>
-    </div></div>
-    <div class="env__front" aria-live="polite">
-      <p class="env__title" id="r-title">Electric bill, December</p>
-      <p class="env__file" id="r-file">2026-12-15_Cascade-Electric-Utilities_Utility-bill.pdf</p>
-      <dl class="env__facts">
-        <div><dt>Filed in</dt><dd id="r-dest">Utilities, Personal</dd></div>
-        <div><dt id="r-when-l">Pay by</dt><dd id="r-when">20 Jan 2027</dd></div>
-      </dl>
-    </div>
+    <p class="stage__foot"><span>Guided example, made-up papers.</span> <button type="button" id="replay" hidden>Replay</button></p>
   </div>
 </section>
 
-<!-- Where each value came from, shown on the page itself -->
-<section class="work" id="work">
-  <div class="work__copy">
-    <h2>It shows you where it read that.</h2>
-    <div class="how-known" role="tablist" aria-label="How Vamira knows a value" aria-orientation="vertical">
-      <button role="tab" id="t-read" aria-controls="p-read" aria-selected="true" data-show="read">Read from the page</button>
-      <div role="tabpanel" id="p-read" aria-labelledby="t-read"><p>Found word for word in your document, with the page number beside it. If Vamira can't find a date in the text, it doesn't keep it.</p></div>
-      <button role="tab" id="t-guess" aria-controls="p-guess" aria-selected="false" data-show="guess">Worked out</button>
-      <div role="tabpanel" id="p-guess" aria-labelledby="t-guess"><p>Ninety days before the lease ends is 2 March. Vamira counted that, so it says so and asks you to check.</p></div>
-      <button role="tab" id="t-yours" aria-controls="p-yours" aria-selected="false" data-show="yours">Changed by you</button>
-      <div role="tabpanel" id="p-yours" aria-labelledby="t-yours"><p>Fix a category once and Vamira remembers it for that sender in that workspace. Your edits are marked as yours and kept in the history.</p></div>
-    </div>
-  </div>
-  <div class="work__field" data-show="read" id="work-field">
-    <article class="sheet" aria-label="Sample office lease, page 3">
-      <p class="sheet__head"><span>Office lease, Harbor Street</span><span class="nb">Page 3</span></p>
-      <h3>4. Term</h3>
-      <p>The term begins on 1 June 2026. This lease <mark data-k="read">ends on 31 May 2027</mark> unless renewed in writing by both parties.</p>
-      <h3>5. Notice</h3>
-      <p>A tenant who does not intend to renew shall give the landlord <mark data-k="guess">no less than ninety (90) days' written notice</mark> before the end of the term.</p>
-      <h3>6. Rent</h3>
-      <p>Rent of $2,450 is payable on the first day of each month.</p>
-      <h3>7. Repairs</h3>
-      <p>The landlord keeps the roof, walls and plumbing in good repair. The tenant keeps the interior clean and reports damage promptly.</p>
-    </article>
-    <dl class="slip">
-      <div data-k="read"><dt>Lease ends</dt><dd>31 May 2027</dd><dd class="slip__how">Read, page 3</dd></div>
-      <div data-k="guess"><dt>Give notice by</dt><dd>2 Mar 2027</dd><dd class="slip__how">Worked out, please check</dd></div>
-      <div data-k="yours"><dt>Category</dt><dd><s>Contracts</s> Leases</dd><dd class="slip__how">Changed by you</dd></div>
-    </dl>
-  </div>
-</section>
-
-<!-- Ask, answer, source. The third question has no answer on purpose -->
-<section class="ask" id="ask">
+<!-- Hands on: pick a question, the page turns to the answer -->
+<section class="ask" id="ask" tabindex="-1">
   <div class="ask__copy">
-  <h2>Ask for the answer, not the file.</h2>
-  <div class="ask__qs" role="radiogroup" aria-label="Sample questions">
-    <button type="button" role="radio" aria-checked="true" data-q="car">When does my car registration run out?</button>
-    <button type="button" role="radio" aria-checked="false" data-q="fridge">Is the fridge still under warranty?</button>
-    <button type="button" role="radio" aria-checked="false" data-q="dental">What does my dental plan cover?</button>
-  </div>
-  <div class="ask__out" id="ask-out" aria-live="polite">
-    <p class="ask__a">On 28 February 2027, for the 2022 Subaru Outback.</p>
-    <figure class="cite"><figcaption>Vehicle registration card, page&nbsp;1</figcaption><blockquote>Issued 2026-02-10. <mark>Registration expires <span class="nb">2027-02-28.</span></mark> Fee paid $212.00.</blockquote></figure>
-  </div>
-  </div>
-  <figure class="hand">
-    <div class="hand__pocket">
-      <video id="clip" src="img/ask.mp4" poster="img/ask-poster.webp" width="624" height="1280" muted loop playsinline preload="metadata" aria-label="Screen recording of Vamira on a phone. Someone types: When does my homeowners policy expire? Vamira answers April 1, 2027 and links to pages 1 and 2 of the policy."></video>
+    <h2>Pick a question. Check the answer.</h2>
+    <div class="qs" role="radiogroup" aria-label="Questions about the sample invoice">
+      <button type="button" role="radio" aria-checked="true" data-q="due">When is payment due?</button>
+      <button type="button" role="radio" aria-checked="false" data-q="total">How much do I owe?</button>
+      <button type="button" role="radio" aria-checked="false" data-q="items">What was it for?</button>
+      <button type="button" role="radio" aria-checked="false" data-q="card">Can I pay by credit card?</button>
     </div>
-    <figcaption>Recorded in the app. <button type="button" id="clip-toggle">Play</button></figcaption>
-  </figure>
-</section>
-
-<!-- After filing: each letter waits in the month it matters -->
-<section class="year" id="how">
-  <div class="year__head">
-    <h2>Seconds of work, months of watching.</h2>
-    <ol>
-      <li><strong>Ten seconds.</strong> You photograph it. Several pages become one document.</li>
-      <li><strong>A minute.</strong> Vamira reads it, names it and files it.</li>
-      <li><strong>Until it's due.</strong> It keeps the date and puts it in your calendar, with a reminder a week and a day before.</li>
-    </ol>
+    <div class="out" id="ask-out" aria-live="polite">
+      <p class="out__big">June 18, 2027</p>
+      <p>The invoice gives this as the payment date.</p>
+      <button class="cite" type="button" data-open="due"><b>Page 2</b> Payment due June 18, 2027</button>
+    </div>
+    <p class="note">A guided example. These are the answers Vamira gave when it read this made-up invoice.</p>
   </div>
-  <ol class="months" aria-label="Sample deadlines from January to June 2027">
-    <li class="pocket"><span class="pocket__page">Electric bill<b>20</b></span><span class="pocket__m">January</span></li>
-    <li class="pocket"><span class="pocket__page">Car registration<b>28</b></span><span class="pocket__m">February</span></li>
-    <li class="pocket pocket--biz"><span class="pocket__page">Lease notice<b>2</b></span><span class="pocket__m">March</span></li>
-    <li class="pocket"><span class="pocket__page">Home insurance<b>1</b></span><span class="pocket__m">April</span></li>
-    <li class="pocket pocket--biz"><span class="pocket__page">Lease ends<b>31</b></span><span class="pocket__m">May</span></li>
-    <li class="pocket"><span class="pocket__m">June <small>Nothing due</small></span></li>
-  </ol>
+  <div class="ask__page">
+    <div class="sheet"><div class="paper"><div class="pg" id="ask-page" data-page="invoice:2:due"><p class="pg-head">North Mill Studio</p><p class="pg-title">Invoice NM-2061, payment</p><p>Billed to: Avery Consulting LLC</p><p class="pg-row"><span>Total due</span> <span><span class="fact" data-fact="total">$248.60</span></span></p><p class="pg-row"><span>Payment due</span> <span><span class="fact is-on" data-fact="due">June 18, 2027</span></span></p><p class="pg-row"><span>Terms</span> <span>Net 30</span></p><p><span class="fact" data-fact="pay">Pay by bank transfer and quote NM-2061 so we can match your payment.</span></p><p>Questions about this invoice? Write to the studio at the address on page 1.</p></div><p class="pg-no" id="ask-no">Page 2 of 2</p></div></div>
+  </div>
 </section>
 
-<!-- The real app -->
+<!-- An unclear date never becomes a reminder by itself -->
+<section class="check" id="work">
+  <div class="check__page">
+    <div class="sheet"><div class="paper"><div class="pg" data-page="renewal:1:renew"><p class="pg-head">Lakeside Swim Club</p><p class="pg-title">Membership renewal notice</p><p class="pg-row"><span>Member</span> <span>Jordan Avery</span></p><p class="pg-row"><span>Plan</span> <span>Household, 12 months</span></p><p class="pg-row"><span>Annual fee</span> <span>$312.00</span></p><p>Renew by <span class="fact fact--word is-on" data-fact="renew">04/05/27</span> to keep your lane times.</p><p>Bring this notice to the front desk or renew by mail.</p></div></div></div>
+  </div>
+  <div class="check__copy">
+    <h2>April&nbsp;5 or May&nbsp;4? It asks you.</h2>
+    <p class="lead">A wrong reminder is worse than none. When a date can be read two ways, Vamira stops and shows you the page.</p>
+    <div class="panel" id="review">
+      <div class="panel__head"><p class="badge">Needs your review</p><p class="ws ws--personal"><i></i>Personal workspace</p></div>
+      <dl class="facts">
+        <div><dt>Member</dt><dd>Jordan Avery</dd><dd class="how">Read on page 1</dd></div>
+        <div><dt>Annual fee</dt><dd>$312.00</dd><dd class="how">Read on page 1</dd></div>
+        <div class="is-unsure" id="rv-row"><dt>Renew by</dt><dd id="rv-date">April 5, 2027?</dd><dd class="how" id="rv-how">Not confirmed</dd></div>
+      </dl>
+      <div id="rv-body" aria-live="polite">
+        <p>The document says 04/05/27, which could mean April 5, 2027 or May 4, 2027. It stays out of reminders until you confirm it.</p>
+      </div>
+      <div class="panel__acts" id="rv-acts">
+        <button class="btn btn--small" type="button" data-rv="confirm">Confirm April 5, 2027</button>
+        <button class="btn btn--small btn--line" type="button" data-rv="change">Change date</button>
+        <button class="btn btn--small btn--text" type="button" data-rv="none">Not a deadline</button>
+      </div>
+      <form class="panel__form" id="rv-form" hidden novalidate>
+        <label for="rv-input">Renew by</label>
+        <div><input id="rv-input" type="date" value="2027-05-04" min="2027-01-01" max="2030-12-31" required aria-describedby="rv-err"><button class="btn btn--small">Save date</button><button class="btn btn--small btn--text" type="button" data-rv="cancel">Cancel</button></div>
+        <p id="rv-err" class="err" role="alert"></p>
+      </form>
+    </div>
+    <p class="note">Try it. This example saves nothing and sends nothing.</p>
+  </div>
+</section>
+
+<!-- Two sets that never meet. A switch drops the search, its results and any reply still on its way -->
+<section class="split" id="workspaces" data-ws="Personal">
+  <div class="split__copy">
+    <h2>Home and business stay apart.</h2>
+    <p class="lead">Search and answers only ever look in the workspace you have open. Switch, and the last search is gone.</p>
+    <div class="seg" role="radiogroup" aria-label="Workspace">
+      <button type="button" role="radio" aria-checked="true" data-ws="Personal"><i></i>Personal</button>
+      <button type="button" role="radio" aria-checked="false" data-ws="Business"><i></i>Business</button>
+    </div>
+  </div>
+  <div class="drawer">
+    <form id="find" role="search">
+      <label for="find-q">Search <span id="find-ws">Personal</span></label>
+      <div><input id="find-q" type="search" autocomplete="off" maxlength="60"><button class="btn btn--small">Search</button></div>
+      <p class="tries" id="find-tries"><span>Try</span> <button type="button">warranty</button> <button type="button">policy</button></p>
+    </form>
+    <p class="drawer__say" id="find-say" role="status">4 documents in Personal</p>
+    <ul class="docs" id="find-list">
+      <li><i class="thumb"></i><span><b>Refrigerator purchase receipt and warranty</b>Receipts &amp; purchases</span></li>
+      <li><i class="thumb"></i><span><b>Harborlight Mutual Homeowners Insurance Policy</b>Insurance</span></li>
+      <li><i class="thumb"></i><span><b>Vehicle Registration Card for Subaru Outback</b>Vehicles</span></li>
+      <li><i class="thumb"></i><span><b>Lakeside Swim Club Membership Renewal Notice</b>Other</span><em class="badge">Needs your review</em></li>
+    </ul>
+  </div>
+</section>
+
+<!-- The real app, reading the same invoice -->
 <section class="look" id="look">
-  <h2>This is the app.</h2>
+  <h2>The same invoice in the real app.</h2>
   <div class="look__set">
-    <figure class="shot shot--wide">
-      <picture><source media="(max-width: 700px)" srcset="img/home-phone.webp" width="780" height="1400"><img src="img/home.webp" width="2000" height="1250" loading="lazy" alt="Vamira home: a question bar, one overdue task, one document to review, recent documents and deadlines."></picture>
-      <figcaption><strong>Home</strong> opens on what needs you: one bill overdue, one document to check.</figcaption>
-    </figure>
     <figure class="shot">
-      <picture><source media="(max-width: 700px)" srcset="img/detail-phone.webp" width="780" height="1400"><img src="img/detail.webp" width="1400" height="1101" loading="lazy" alt="A scanned insurance policy beside its summary and its expiry date, marked page 2."></picture>
-      <figcaption><strong>Each document</strong> sits beside what was read from it, with page numbers.</figcaption>
+      <picture><source media="(max-width: 700px)" srcset="img/source-phone.webp" width="780" height="1400"><img src="img/source.webp" width="2000" height="1250" loading="lazy" alt="Vamira on a computer. The invoice's page 2 is open with the words Total due $248.60 marked, beside its summary, dates and details."></picture>
+      <figcaption>Open a source and the exact words are marked, with the way back to your answer beside them.</figcaption>
     </figure>
-    <figure class="shot shot--tall">
-      <picture><img src="img/tasks-phone.webp" width="780" height="1400" loading="lazy" alt="Deadlines on a phone: one overdue electricity bill, then a car registration and a home policy."></picture>
-      <figcaption><strong>Deadlines</strong> come from your documents.</figcaption>
+    <figure class="shot shot--phone">
+      <img src="img/answer-phone.webp" width="780" height="1400" loading="lazy" alt="Vamira on a phone. The question How much do I owe North Mill Studio is answered with $248.60 and a link to page 2.">
+      <figcaption>Ask on your phone. Each answer lists its pages.</figcaption>
     </figure>
   </div>
 </section>
 
 <section class="trust" id="trust">
-  <div class="trust__head">
-    <h2>Built to be checked.</h2>
-    <p>Each of these is covered by an automated test in Vamira's code.</p>
-  </div>
-  <dl>
-    <div><dt>It never invents a value.</dt><dd>Anything it claims to have read is matched against the text.</dd></div>
-    <div><dt>Unsure means review.</dt><dd>Low confidence or a bad scan waits for you.</dd></div>
-    <div><dt>Every answer cites a page.</dt><dd>No supporting passage, no answer. It says so.</dd></div>
-    <div><dt>Home and business never mix.</dt><dd>Each workspace is sealed off, search included.</dd></div>
-    <div><dt>Originals are kept exactly.</dt><dd>Byte for byte, encrypted, and yours to export.</dd></div>
-    <div><dt>Documents can't give orders.</dt><dd>Text that tries to instruct the AI is flagged and ignored.</dd></div>
+  <h2>Your papers, your rules.</h2>
+  <dl class="trust__list">
+    <div><dt>Encrypted, and kept as they came</dt><dd>Files are encrypted with AES-256. The original stays as you added it.</dd></div>
+    <div><dt>You choose if outside AI is used</dt><dd>Turn it off for any workspace. When it’s on, account and card numbers are masked first.</dd></div>
+    <div><dt>No page, no answer</dt><dd>If your documents don’t support an answer, Vamira says so.</dd></div>
+    <div><dt>Leave whenever you like</dt><dd>Export a whole workspace, or delete your account and everything in it.</dd></div>
   </dl>
+  <div class="adds" id="how">
+    <h3>What you can add</h3>
+    <ul><li>Phone photos, HEIC too</li><li>PDF and scanned PDF</li><li>Word</li><li>Excel</li><li>Plain text</li></ul>
+    <p>Not yet: email forwarding, cloud drives, shared workspaces, payment tracking, and an App Store app. On iPhone, Vamira runs in Safari and can sit on your Home Screen.</p>
+  </div>
 </section>
 
 <section class="faq" id="questions">
   <h2>Questions people ask first</h2>
-  <dl class="faq__list">
-    <div><dt>Where are my documents kept?</dt><dd>On the computer or server that runs Vamira, encrypted with AES-256. The original file is kept exactly as you gave it, alongside a cleaned-up PDF and the text Vamira read.</dd></div>
-    <div><dt>Which AI reads them?</dt><dd>Google Gemini by default. Claude, OpenAI or a model on your own machine can be used instead, and you can switch outside AI off for any workspace. Account numbers and similar details are masked before anything leaves.</dd></div>
-    <div><dt>What happens when it isn't sure?</dt><dd>The document goes to “Needs your review” with the reasons listed, for example a blurry first page. Nothing is filed until you say it looks right.</dd></div>
-    <div><dt>What can I add?</dt><dd>Photos from your camera, including iPhone HEIC pictures, PDFs (scanned ones too), Word and Excel files, and plain text. Several photos can become one document.</dd></div>
-    <div><dt>Does it work on my iPhone?</dt><dd>Yes, through Safari: open Vamira and choose Add to Home Screen. A native iPhone app is being prepared.</dd></div>
-    <div><dt>How do reminders work?</dt><dd>Vamira finds due dates, renewals and expiries in your documents and publishes them as a private calendar feed, with reminders a week and a day before.</dd></div>
-    <div><dt>Can I take everything with me?</dt><dd>Yes. Export a whole workspace, originals and details, whenever you like.</dd></div>
-    <div><dt>What will it cost?</dt><dd>Pricing hasn't been set. Vamira is in early testing, and we'll say plainly before anything costs money.</dd></div>
-  </dl>
+  <div class="faq__list">
+    <details open><summary>Where are my documents kept?</summary><p>On the computer or server that runs Vamira, encrypted. You also get a cleaned-up PDF of photos and the text Vamira read.</p></details>
+    <details><summary>Which AI reads them?</summary><p>Google Gemini by default. Claude, OpenAI or a model on your own machine can be used instead, and outside AI can be switched off for any workspace.</p></details>
+    <details><summary>What if a photo is blurry?</summary><p>The document waits in “Needs your review” and says which page is hard to read. Values from that page carry a warning until you check them.</p></details>
+    <details><summary>How do reminders work?</summary><p>Clear dates appear in Tasks &amp; Reminders. You can also turn on a private calendar link, so your phone’s calendar shows them with an alert a week and a day before. Vamira doesn’t send email or push reminders yet.</p></details>
+    <details><summary>What will it cost?</summary><p>Pricing hasn’t been set. Vamira is in early testing, and we’ll say plainly before anything costs money.</p></details>
+  </div>
 </section>
 
-<!-- Early access: the envelope is addressed as you type -->
 <section class="start" id="start" data-kind="Personal">
   <form class="start__form" id="start-form" action="mailto:hello@vamira.app" method="get" enctype="text/plain">
-    <h2>Address your first envelope.</h2>
-    <p>Name a workspace and we'll write to you when your early access is ready.</p>
+    <h2>Start with one document.</h2>
+    <p class="lead">Name a workspace and we’ll write to you when your early access is ready.</p>
     <label for="ws-name">Workspace name</label>
     <input id="ws-name" name="ws" value="Household" autocomplete="off" maxlength="40">
     <fieldset>
@@ -209,24 +216,27 @@
       <label><input type="radio" name="kind" value="Personal" checked><span>Personal papers</span></label>
       <label><input type="radio" name="kind" value="Business"><span>Business papers</span></label>
     </fieldset>
-    <button class="btn btn--dark" type="submit">Request early access</button>
-    <p class="start__note">Opens an email to hello@vamira.app with your choices filled in.</p>
+    <button class="btn" type="submit">Get early access</button>
+    <p class="note">Opens an email to <a href="mailto:hello@vamira.app">hello@vamira.app</a> with your choices filled in.</p>
   </form>
-  <div class="mail" aria-hidden="true">
-    <p class="mail__from"><svg class="mark"><use href="#mark"/></svg>Vamira</p>
-    <div class="mail__window"><p id="mail-name">Household</p><p id="mail-kind">Personal papers</p><p>Vamira early access</p></div>
-  </div>
+  <div class="folder" aria-hidden="true"><div class="sheet"><div class="paper"><p class="pg-head" id="tab-name">Household</p><p class="ws ws--personal" id="tab-kind"><i></i><span>Personal workspace</span></p><p class="folder__say">Your first document goes here.</p></div></div></div>
 </section>
 
 </main>
 
 <footer class="foot">
-  <a class="brand" href="#top" aria-label="Back to top"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><span>Vamira</span></a>
-  <nav aria-label="Footer"><a href="#work">How it reads</a><a href="#ask">Ask</a><a href="#look">The app</a><a href="#trust">Trust</a><a href="#questions">Questions</a></nav>
+  <a class="brand" href="#top" aria-label="Vamira, back to top"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><svg class="word" aria-hidden="true"><use href="#word"/></svg></a>
+  <nav aria-label="Footer"><a href="#ask">Try it</a><a href="#work">Unclear dates</a><a href="#workspaces">Workspaces</a><a href="#look">The app</a><a href="#trust">Privacy</a><a href="#questions">Questions</a></nav>
   <a href="mailto:hello@vamira.app">hello@vamira.app</a>
-  <p>© 2026 Vamira. Letters and screens shown use made-up sample documents.</p>
+  <p>© 2026 Vamira. Every paper, name and amount shown is made up.</p>
 </footer>
 
-<script src="main.js" defer></script>
+<dialog class="viewer" id="viewer" aria-labelledby="v-title">
+  <div class="viewer__bar">
+    <button class="btn btn--small" type="button" id="v-back">Back to the answer</button>
+    <p><b id="v-title">North Mill Studio Print Invoice</b><span id="v-where">Page 2 of 2</span></p>
+  </div>
+  <div class="viewer__body" id="v-body" tabindex="0" role="group" aria-label="Pages of the sample invoice"></div>
+</dialog>
 </body>
 </html>

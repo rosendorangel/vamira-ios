@@ -77,7 +77,9 @@ export default function Scan() {
       const fd = new FormData();
       files.forEach((f) => fd.append('files', f, f.name));
       const r = await api.post(`/api/workspaces/${ws!.id}/documents`, fd);
-      toast(`${r.documents.length} file${r.documents.length > 1 ? 's' : ''} uploaded. Processing has started.`);
+      const known = r.documents.filter((d: { duplicate: boolean }) => d.duplicate).length, fresh = r.documents.length - known;
+      toast(!fresh ? (known === 1 ? 'You already have this document. Opening it.' : `You already have all ${known} of these. Nothing was added twice.`)
+        : `${plural(fresh, 'file')} uploaded. Vamira is reading ${fresh === 1 ? 'it' : 'them'} now.${known ? ` ${known} you already had ${known === 1 ? 'was' : 'were'} skipped.` : ''}`);
       nav(r.documents.length === 1 ? `/documents/${r.documents[0].id}` : '/documents');
     } catch (e: any) { fail(e); } finally { setBusy(false); }
   }

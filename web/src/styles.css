@@ -290,7 +290,9 @@ main:focus, main:focus-visible { outline: none; }
 .list-row:last-child { border-bottom: 0; }
 a.list-row:hover { background: var(--surface-2); }
 .list-row:focus-visible, .attention-item:focus-visible { outline-offset: -2px; border-radius: var(--radius); }
-.doc-icon { width: 36px; height: 44px; border-radius: 3px 9px 3px 3px; border: 1px solid var(--border-strong); background: var(--surface); display: grid; place-items: center; color: var(--text-2); font-size: 11px; font-weight: 650; }
+/* A page with its corner folded: the form shared with the logo and the website. */
+.doc-icon { position: relative; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); width: 36px; height: 44px; border-radius: 3px; border: 1px solid var(--border-strong); background: var(--surface); display: grid; place-items: center; color: var(--text-2); font-size: 11px; font-weight: 650; }
+.doc-icon::after { content: ''; position: absolute; top: -1px; right: -1px; width: 11px; height: 11px; background: linear-gradient(45deg, var(--surface-3) 50%, transparent 50%); border-left: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); }
 .row-main { min-width: 0; }
 .row-title { display: block; font-weight: 550; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-meta { font-size: var(--fs-sm); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -363,6 +365,13 @@ a.list-row:hover { background: var(--surface-2); }
 .scroll-target { scroll-margin-top: var(--s4); }
 .viewer { position: sticky; top: var(--s4); overflow: hidden; }
 .viewer-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: 10px var(--s3); border-bottom: 1px solid var(--border); }
+.source-strip { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) 10px; padding: 10px var(--s3); border-bottom: 1px solid var(--border); background: var(--accent-soft); }
+.source-strip .cite { background: var(--accent); color: var(--accent-text); }
+.source-strip.missing { background: var(--warn-soft); }
+.source-strip.missing > svg { flex: none; color: var(--warn); }
+.source-words { flex: 1 1 200px; min-width: 0; font-weight: 550; overflow-wrap: anywhere; }
+.source-words q { quotes: '\201C' '\201D'; }
+.source-mark { background: var(--accent); color: var(--accent-text); border-radius: 3px; padding: 2px 4px; margin: 0 -4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .viewer-body { background: var(--surface-2); height: calc(100vh - 150px); min-height: 480px; overflow: auto; overscroll-behavior: auto; }
 .viewer-body.fit { height: auto; min-height: 0; max-height: calc(100vh - 110px); }
 .viewer-body:focus-visible { outline-offset: -2px; }
@@ -403,7 +412,8 @@ a.list-row:hover { background: var(--surface-2); }
 .chat-page { display: flex; flex-direction: column; min-height: calc(100vh - var(--tabbar)); padding-bottom: 0; }
 .chat { flex: 1; display: flex; flex-direction: column; gap: var(--s4); }
 .msg { max-width: 760px; }
-.msg.user { align-self: flex-end; background: var(--mint); color: var(--text); padding: 9px 14px; border-radius: 18px 18px 4px 18px; overflow-wrap: anywhere; }
+/* Neutral on purpose: mint and pink only ever mean Personal and Business. */
+.msg.user { align-self: flex-end; background: var(--surface-3); color: var(--text); padding: 9px 14px; border-radius: 18px 18px 4px 18px; overflow-wrap: anywhere; }
 .msg.assistant { align-self: stretch; }
 .body { white-space: pre-wrap; line-height: 1.6; max-width: 70ch; }
 .cite { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: var(--fs-xs); font-weight: 650; vertical-align: middle; cursor: pointer; transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
@@ -412,6 +422,8 @@ a.cite:hover, button.cite:hover, .source:hover .cite { background: var(--accent)
 .source { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; padding: 10px var(--s3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); transition: border-color var(--dur) var(--ease); }
 .source:hover { border-color: var(--accent); }
 .source-title { font-weight: 550; }
+.source-quote { display: block; font-size: var(--fs-sm); color: var(--text-2); overflow-wrap: anywhere; }
+.source-quote { quotes: '\201C' '\201D'; }
 .answer-foot { margin-top: var(--s2); }
 .composer { position: sticky; bottom: var(--tabbar); padding: var(--s4) 0 var(--s3); background: var(--bg); }
 .composer form { display: flex; gap: var(--s2); align-items: flex-end; padding: var(--s2); border: 1px solid var(--control-border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-2); transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }

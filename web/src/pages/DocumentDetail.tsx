@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { api, type ChatAnswer, type Doc } from '../api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { api, type ChatAnswer, type Doc, type SourceState } from '../api';
 import { isNotFound, useApp, usePoll, useResource } from '../state';
 import { Confidence, Field, Segmented, Simulated, StatusBadge, usePageTitle } from '../components/ui';
 import { Empty, ErrorState, SkeletonList, StaleNotice } from '../components/states';
 import { ConfirmDialog } from '../components/Dialog';
-import { DEADLINE_KINDS, fieldLabel, fmtDate, kindLabel, plural, relTime, reviewReasons } from '../lib/format';
+import { DEADLINE_KINDS, fieldLabel, fmtDate, kindLabel, plural, provLabel, relTime, reviewReasons } from '../lib/format';
 import { AnswerBody } from './Assistant';
 import { I } from '../icons';
 
@@ -18,7 +18,8 @@ export default function DocumentDetail() {
 function Detail({ id }: { id: string }) {
   const [sp] = useSearchParams();
   const page = Number(sp.get('page') ?? 0);
-  const { ws, toast } = useApp();
+  const source = (useLocation().state ?? null) as SourceState | null;
+  const { ws, toast, chat } = useApp();
   const nav = useNavigate();
   const base = `/api/workspaces/${ws!.id}/documents/${id}`;
   const { data: d, error, reload: load } = useResource(base);
@@ -49,11 +50,10 @@ function Detail({ id }: { id: string }) {
     setBusy(true);
     try { await fn(); toast(msg); await load(); return true; } catch (e: any) { toast(`Not done. ${e.message}`); return false; } finally { setBusy(false); }
   }
-  const showPage = (p: number) => {
-    // Asking for the same page again must still bring it into view.
-    if (p === page) document.querySelector('.viewer .hl')?.scrollIntoView({ block: 'start' });
-    else nav(`?page=${p}`, { replace: true, preventScrollReset: true });
-  };
+  // Every call makes a new history state, so asking for the same page again still brings it into view.
+  const showPage = (p: number, quote?: string | null) => nav(`?page=${p}`, { replace: true, preventScrollReset: true, state: { quote: quote ?? null } satisfies SourceState });
+  const backToAnswer = source?.from === 'assistant' && chat.turns.length ? () => nav('/assistant')
+    : source?.from === 'document' ? () => { const el = document.querySelector<HTMLElement>(`[data-src="${chat.lastSource.current}"]`); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'center' }); } : undefined;
   const startEdit = () => { setEditing(true); requestAnimationFrame(() => { details.current?.scrollIntoView({ block: 'start' }); details.current?.querySelector('input')?.focus({ preventScroll: true }); }); };
   const next = reviewing ? queue.data?.documents.filter((x) => x.id !== id) ?? [] : [];
   const unconfirmed = d.deadlines.some((x: any) => x.status === 'unconfirmed');
@@ -81,7 +81,7 @@ function Detail({ id }: { id: string }) {
           {doc.deletedAt && <div className="notice"><I.trash width={16} aria-hidden="true" /><span>This document is in Trash.</span><button className="btn sm" disabled={busy} onClick={() => act(() => api.post(`${base}/restore`), 'Restored')}>Restore</button></div>}
           {doc.status === 'processing' && <div className="card card-pad" role="status"><b>Reading this document.</b> <span className="muted">Vamira is improving the pages, reading the text and filing it. This usually takes a few seconds, and you can leave this page.</span>{doc.lastError && <div className="error-text">Retrying after an error: {doc.lastError}</div>}</div>}
           {doc.status === 'failed' && (
-            <div className="danger-banner"><b>Vamira couldn't read this document.</b> <span>{doc.lastError}</span><p>Your original is safe.</p>
+            <div className="danger-banner"><b>Vamira couldn't read this document.</b> <span>{/invalid pdf|corrupt/i.test(doc.lastError ?? '') ? 'The file looks damaged. Try saving or scanning it again.' : doc.lastError}</span><p>The file you added is kept as it was.</p>
               <button className="btn" disabled={busy} onClick={() => act(() => api.post(`${base}/reprocess`), 'Processing restarted')}><I.refresh width={14} aria-hidden="true" />Try again</button></div>
           )}
           {/* One decision at a time: settle the date, then file. */}
@@ -96,7 +96,7 @@ function Detail({ id }: { id: string }) {
           {doc.flags?.injection_suspected && <div className="danger-banner"><I.shield width={15} style={{ verticalAlign: -3 }} aria-hidden="true" /> <b>Embedded instructions detected.</b> <span>Text in this document tries to instruct an AI. Vamira treats it as plain content and never acts on it.</span></div>}
         </div>
 
-        <Viewer d={d} base={base} page={page} />
+        <Viewer d={d} base={base} page={page} source={source} onBack={backToAnswer} />
 
         <div className="detail-rest stack">
           {doc.summary && <section className="card card-pad"><h2 className="section-title">Summary <span className="prov inferred end">AI-written</span></h2><div>{doc.summary}</div>{(d.pages.some((p: any) => p.blurry) || unconfirmed) && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> This summary may repeat a misread number or an unconfirmed date. Trust the checks above and the original.</div>}</section>}
@@ -113,7 +113,7 @@ function Detail({ id }: { id: string }) {
                   <FieldRow key={f.id} f={f} blurry={(f.value_type === 'amount' || f.value_type === 'date') && f.source !== 'user' && d.pages.some((p: any) => p.blurry && (p.page_no === f.page_no || (!f.page_no && d.pages.length === 1)))} onPage={showPage} />
                 ))}
               </dl>
-              <div className="hint legend"><span><span className="prov extracted">extracted</span> read from the document</span><span><span className="prov inferred">inferred</span> AI interpretation, verify it</span>{d.fields.some((f: any) => f.source === 'user') && <span><span className="prov user">edited</span> by you</span>}</div>
+              <div className="hint legend"><span><span className="prov extracted">read</span> written in the document</span><span><span className="prov inferred">worked out</span> Vamira's interpretation, please check it</span>{d.fields.some((f: any) => f.source === 'user') && <span><span className="prov user">by you</span> your correction</span>}</div>
             </section>
           )}
 
@@ -148,13 +148,13 @@ function Detail({ id }: { id: string }) {
   );
 }
 
-function FieldRow({ f, blurry, onPage }: { f: any; blurry: boolean; onPage: (p: number) => void }) {
+function FieldRow({ f, blurry, onPage }: { f: any; blurry: boolean; onPage: (p: number, quote?: string | null) => void }) {
   const value = f.value_type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(f.value) ? fmtDate(f.value) : f.value;
   return <div className="kv-row">
     <dt className="k">{fieldLabel(f.key)}</dt>
-    <dd title={f.evidence ?? ''}><span className="break">{value}</span> {f.page_no ? <PageRef n={f.page_no} onPage={onPage} /> : null}
+    <dd title={f.evidence ?? ''}><span className="break">{value}</span> {f.page_no ? <PageRef n={f.page_no} onPage={(n) => onPage(n, f.evidence)} /> : null}
       {blurry && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> Blurry photo, check the image</div>}</dd>
-    <dd className="kv-prov"><span className={`prov ${f.source}`}>{f.source === 'user' ? 'edited' : f.source}</span></dd>
+    <dd className="kv-prov"><span className={`prov ${f.source}`}>{provLabel(f.source)}</span></dd>
   </div>;
 }
 
@@ -162,7 +162,20 @@ function PageRef({ n, onPage }: { n: number; onPage: (p: number) => void }) {
   return <button type="button" className="cite" onClick={() => onPage(n)} aria-label={`p.${n}, show this page`}>p.{n}</button>;
 }
 
-function Viewer({ d, base, page }: { d: any; base: string; page: number }) {
+/** Finds the quoted words in a page's text, whatever the line breaks, and marks them. */
+function MarkedText({ text, quote, at }: { text: string; quote?: string | null; at: React.Ref<HTMLElement> }) {
+  const hit = useMemo(() => findQuote(text, quote), [text, quote]);
+  if (!hit) return <>{text}</>;
+  return <>{text.slice(0, hit[0])}<mark ref={at} className="source-mark">{text.slice(hit[0], hit[1])}</mark>{text.slice(hit[1])}</>;
+}
+function findQuote(text: string, quote?: string | null): [number, number] | null {
+  const words = quote?.trim().split(/\s+/).filter(Boolean);
+  if (!words?.length) return null;
+  const m = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'i').exec(text);
+  return m && [m.index, m.index + m[0].length];
+}
+
+function Viewer({ d, base, page, source, onBack }: { d: any; base: string; page: number; source: SourceState | null; onBack?: () => void }) {
   const files = d.files as any[];
   const originals = files.filter((f) => f.kind === 'original' || f.kind === 'original_page');
   const derivative = files.find((f) => f.kind === 'derivative_pdf');
@@ -171,7 +184,15 @@ function Viewer({ d, base, page }: { d: any; base: string; page: number }) {
   const [tab, setTab] = useState<'original' | 'pdf' | 'text'>(isImg || isPdf ? 'original' : 'text');
   const tabs: { value: typeof tab; label: string }[] = [...(isImg || isPdf ? [{ value: 'original' as const, label: 'Original' }] : []), ...(derivative ? [{ value: 'pdf' as const, label: 'PDF' }] : []), { value: 'text', label: 'Text' }];
   const refs = useRef<Record<number, HTMLElement | null>>({});
-  useEffect(() => { if (page && tab !== 'pdf') refs.current[page]?.scrollIntoView({ block: 'start' }); }, [page, tab, d]);
+  const mark = useRef<HTMLElement>(null);
+  const cited = page ? d.pages.find((p: any) => p.page_no === page) : null;
+  const found = !!cited && !!findQuote(cited.text ?? '', source?.quote);
+  // `source` is a new object on every request, so asking for the same page twice scrolls twice. Reloading `d` while polling must not.
+  useEffect(() => {
+    if (!page || tab === 'pdf') return;
+    if (tab === 'text' && mark.current) mark.current.scrollIntoView({ block: 'center' });
+    else refs.current[page]?.scrollIntoView({ block: 'start' });
+  }, [page, tab, source, d.pages.length]);
   const url = (f: any, dl = false) => `${base}/files/${f.id}${dl ? '?download=1' : ''}`;
   return (
     <section className="card viewer" aria-label="Document pages">
@@ -181,13 +202,21 @@ function Viewer({ d, base, page }: { d: any; base: string; page: number }) {
         {originals.length === 1 && <a className="btn sm" href={url(originals[0], true)} aria-label="Download original"><I.download width={14} aria-hidden="true" />Download</a>}
         {derivative && <a className="btn sm" href={url(derivative, true)}><I.download width={14} aria-hidden="true" />{originals.length === 1 ? 'PDF' : 'Download PDF'}</a>}
       </div>
+      {page > 0 && d.pages.length > 0 && (
+        <div className={`source-strip ${cited ? '' : 'missing'}`} role="status">
+          {cited ? <><span className="cite" aria-hidden="true">p.{page}</span><span className="source-words">{found ? <><span className="sr-only">Page {page} says: </span><q>{source!.quote}</q></> : <>Showing page {page}</>}</span></>
+            : <><I.alert width={16} aria-hidden="true" /><span className="source-words">Page {page} isn't in this document any more. It may have been read again since. The original is below.</span></>}
+          {found && tab !== 'text' && <button className="btn sm" onClick={() => setTab('text')}>Show the words</button>}
+          {onBack && <button className="btn sm" onClick={onBack}>Back to the answer</button>}
+        </div>
+      )}
       <div className={`viewer-body ${tab === 'text' ? 'fit' : ''}`} tabIndex={0} role="group" aria-label={tab === 'text' ? 'Text of the document' : 'Pages of the document'}>
         {tab === 'original' && isImg && originals.map((f) => <img key={f.id} ref={(el) => { refs.current[f.page_no ?? 1] = el; }} className={`page-img ${page === (f.page_no ?? 1) ? 'hl' : ''}`} src={url(f)} alt={`Original page ${f.page_no ?? 1}`} />)}
-        {tab === 'original' && isPdf && <iframe title="Original document" src={`${url(originals[0])}#page=${page || 1}`} />}
-        {tab === 'pdf' && derivative && <iframe title="Optimized PDF" src={`${url(derivative)}#page=${page || 1}`} />}
+        {tab === 'original' && isPdf && <iframe key={page} title="Original document" src={`${url(originals[0])}#page=${page || 1}`} />}
+        {tab === 'pdf' && derivative && <iframe key={page} title="Optimized PDF" src={`${url(derivative)}#page=${page || 1}`} />}
         {tab === 'text' && (d.pages.length ? d.pages.map((p: any) => (
           <div key={p.page_no} ref={(el) => { refs.current[p.page_no] = el; }} className={`text-page ${page === p.page_no ? 'hl' : ''}`}>
-            <div className="text-page-head">Page {p.page_no} · {p.ocr_engine}{p.ocr_confidence != null ? ` · OCR ${Math.round(p.ocr_confidence * 100)}%` : ''}{p.blurry ? ' · blurry photo, numbers may be misread' : ''}</div>{p.text || '(no text found)'}
+            <div className="text-page-head">Page {p.page_no} · {p.ocr_engine === 'pdf-text-layer' ? 'text stored in the PDF' : /tesseract/i.test(p.ocr_engine ?? '') ? 'read from the picture' : 'text of the file'}{p.ocr_confidence != null ? ` · ${Math.round(p.ocr_confidence * 100)}% legible` : ''}{p.blurry ? ' · blurry photo, numbers may be misread' : ''}</div>{p.text ? <MarkedText text={p.text} quote={page === p.page_no ? source?.quote : null} at={mark} /> : '(no text found)'}
           </div>)) : <div className="empty">Text appears here once processing finishes.</div>)}
       </div>
     </section>
@@ -251,17 +280,19 @@ function DocChat({ wsId, docId, disabled }: { wsId: string; docId: string; disab
     <section className="card card-pad">
       <h2 className="section-title">Ask about this document</h2>
       <form className="row" onSubmit={ask}><input className="input" aria-label="Question about this document" disabled={disabled} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. What are the cancellation terms?" /><button className="btn primary" disabled={busy || disabled || !q.trim()}>{busy ? 'Reading…' : 'Ask'}</button></form>
-      <div aria-live="polite">{err ? <p className="error-text">{err}</p> : a && <div className="doc-answer"><AnswerBody a={a} /></div>}</div>
+      <div aria-live="polite">{err ? <p className="error-text">{err}</p> : a && <div className="doc-answer"><AnswerBody a={a} k="doc" from="document" /></div>}</div>
     </section>
   );
 }
 
 /** Important dates, with confirm and correct. An unconfirmed date never reaches reminders or the calendar until the user confirms it. */
-function DatesCard({ d, wsId, docId, onPage, onSaved }: { d: any; wsId: string; docId: string; onPage: (p: number) => void; onSaved: () => void }) {
+function DatesCard({ d, wsId, docId, onPage, onSaved }: { d: any; wsId: string; docId: string; onPage: (p: number, quote?: string | null) => void; onSaved: () => void }) {
   const { toast } = useApp();
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState({ dueDate: '', kind: 'payment_due', description: '' });
   if (d.document.status === 'processing') return null;
+  /** The words behind a date: the matching field's evidence, or the line Vamira could not settle. */
+  const words = (x: any) => d.fields.find((f: any) => f.value === x.due_date)?.evidence ?? (x.status === 'unconfirmed' ? x.description : null);
   const startEdit = (x: any) => { setEditing(x?.id ?? 'new'); setForm(x ? { dueDate: x.due_date, kind: x.kind, description: x.description } : { dueDate: '', kind: 'payment_due', description: '' }); };
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -296,7 +327,7 @@ function DatesCard({ d, wsId, docId, onPage, onSaved }: { d: any; wsId: string; 
           {editing === x.id ? editor : <>
             <div className="date-main">
               <div><b>{fmtDate(x.due_date)}</b> <span className="muted">· {kindLabel(x.kind)}</span>
-                {x.page_no && x.status !== 'unconfirmed' ? <> <PageRef n={x.page_no} onPage={onPage} /></> : null}
+                {x.page_no && x.status !== 'unconfirmed' ? <> <PageRef n={x.page_no} onPage={(n) => onPage(n, words(x))} /></> : null}
                 {x.status === 'done' && <span className="badge">Done</span>}
                 {x.status === 'dismissed' && <span className="badge">Dismissed</span>}
               </div>
@@ -305,10 +336,10 @@ function DatesCard({ d, wsId, docId, onPage, onSaved }: { d: any; wsId: string; 
             </div>
             <div className="date-actions">
               {x.status === 'unconfirmed' && <button className="btn primary sm" onClick={() => confirmDate(x)}>Confirm {fmtDate(x.due_date)}</button>}
-              {x.status === 'unconfirmed' && x.page_no && <button className="btn sm" onClick={() => onPage(x.page_no)}>See it on page {x.page_no}</button>}
+              {x.status === 'unconfirmed' && x.page_no && <button className="btn sm" onClick={() => onPage(x.page_no, words(x))}>See it on page {x.page_no}</button>}
               <button className="btn sm" onClick={() => startEdit(x)} aria-label={x.status === 'unconfirmed' ? undefined : `Edit ${fmtDate(x.due_date)}`}>{x.status === 'unconfirmed' ? 'Change date' : 'Edit'}</button>
               {x.status === 'unconfirmed' && <button className="btn ghost sm" onClick={() => dismiss(x)}>Not a deadline</button>}
-              {x.status !== 'unconfirmed' && <span className={`prov ${x.source}`}>{x.source === 'user' ? 'confirmed by you' : x.source}</span>}
+              {x.status !== 'unconfirmed' && <span className={`prov ${x.source}`}>{x.source === 'user' ? 'confirmed by you' : provLabel(x.source)}</span>}
             </div>
           </>}
         </div>

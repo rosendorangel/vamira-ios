@@ -87,7 +87,7 @@ export function DeadlineRow({ d, unreviewed, children }: { d: Deadline; unreview
       <DateChip date={d.dueDate} state={unconfirmed ? 'unconfirmed' : overdue ? 'overdue' : undefined} />
       <div className="row-main">
         <Link className="row-title stretch" to={`/documents/${d.documentId}${d.page ? `?page=${d.page}` : ''}`}>{d.title}</Link>
-        <div className="row-meta wrap">{kindLabel(d.kind)} · {unconfirmed ? fmtDate(d.dueDate) : <span className={overdue ? 'overdue-text' : ''}>{dueLabel(d.dueDate)}</span>}{!unconfirmed && d.source === 'inferred' ? ' · AI interpretation' : ''}</div>
+        <div className="row-meta wrap">{kindLabel(d.kind)} · {unconfirmed ? fmtDate(d.dueDate) : <span className={overdue ? 'overdue-text' : ''}>{dueLabel(d.dueDate)}</span>}{!unconfirmed && d.source === 'inferred' ? ' · worked out, please check' : ''}</div>
         <div className="row-quote">{unconfirmed ? d.uncertainty ?? 'Check this date against the document.' : d.description}</div>
         {unreviewed && !unconfirmed && <div className="row-quote warn-text">You haven't reviewed this document yet</div>}
       </div>

@@ -4,7 +4,8 @@ import { embedderFor } from '../ai/access.js';
 import { queryTerms } from '../ai/offline.js';
 
 export interface SearchFilters { categoryId?: string; docType?: string; from?: string; to?: string; documentId?: string; status?: string }
-export interface Hit { chunkId: string; documentId: string; page: number; text: string; score: number; title: string; filename: string | null; docDate: string | null; category: string | null }
+/** `summary` marks the document's own header entry (title and AI summary). It is on no page, so it can't be quoted as one. */
+export interface Hit { chunkId: string; documentId: string; page: number; summary: boolean; text: string; score: number; title: string; filename: string | null; docDate: string | null; category: string | null }
 
 /**
  * Hybrid retrieval: Postgres full-text rank + pgvector cosine similarity, fused with
@@ -43,7 +44,7 @@ export async function hybridSearch(ctx: AppContext, workspaceId: string, query: 
     const prev = fused.get(r.id);
     const s = weight / (K + i + 1);
     if (prev) prev.score += s;
-    else fused.set(r.id, { chunkId: r.id, documentId: r.document_id, page: r.page_no || 1, text: r.text, score: s, title: r.title, filename: r.filename, docDate: r.doc_date ? new Date(r.doc_date).toISOString().slice(0, 10) : null, category: r.category });
+    else fused.set(r.id, { chunkId: r.id, documentId: r.document_id, page: r.page_no || 1, summary: !r.page_no, text: r.text, score: s, title: r.title, filename: r.filename, docDate: r.doc_date ? new Date(r.doc_date).toISOString().slice(0, 10) : null, category: r.category });
   });
   addList(fts, 1.0);
   for (const v of vec) addList(v, 1.0, 0.05);

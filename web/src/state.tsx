@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { api, ApiError, type Workspace } from './api';
+import { api, ApiError, type ChatAnswer, type Workspace } from './api';
 import { I } from './icons';
 
 interface User { id: string; email: string; name: string; mfaEnabled: boolean }
+export interface Turn { role: 'user' | 'assistant'; content: string; answer?: ChatAnswer; failed?: boolean }
 interface ToastAction { label: string; run: () => void }
 interface Ctx {
   user: User | null; workspaces: Workspace[]; ws: Workspace | null; loading: boolean; mfaPending: boolean;
@@ -10,6 +11,8 @@ interface Ctx {
   bootError: Error | null;
   setWorkspace(id: string): void; refresh(): Promise<void>; toast(msg: string, action?: ToastAction): void;
   system: any;
+  /** The conversation outlives the Assistant page, so opening a source and coming back keeps it. It belongs to one workspace and is cleared on every switch. */
+  chat: { turns: Turn[]; setTurns: React.Dispatch<React.SetStateAction<Turn[]>>; busy: boolean; setBusy(b: boolean): void; epoch: React.RefObject<number>; lastSource: React.RefObject<string | null> };
 }
 const AppCtx = createContext<Ctx>(null as any);
 export const useApp = () => useContext(AppCtx);
@@ -30,25 +33,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toastTimer = useRef(0);
   const [system, setSystem] = useState<any>(null);
 
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [chatBusy, setChatBusy] = useState(false);
+  const epoch = useRef(0);
+  const lastSource = useRef<string | null>(null);
+  /** Drops everything one workspace put on screen. A reply still on its way sees the new epoch and is thrown away. */
+  const forget = useCallback(() => { epoch.current++; lastSource.current = null; setTurns([]); setChatBusy(false); setToast(null); }, []);
+
   const refresh = useCallback(async () => {
     try {
       const me = await api.get('/api/auth/me');
       setBootError(null);
-      setUser(me.user); setMfaPending(!!me.mfaPending); setWorkspaces(me.workspaces ?? []);
+      setUser(me.user); setMfaPending(!!me.mfaPending); setWorkspaces(me.workspaces ?? []); if (!me.user) forget();
       if (me.user) setSystem(await api.get('/api/system').catch(() => null));
     } catch (e: any) { setBootError(e); }
     setLoading(false);
-  }, []);
+  }, [forget]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { const on = () => void refresh(); window.addEventListener('vamira:signed-out', on); return () => window.removeEventListener('vamira:signed-out', on); }, [refresh]);
 
   const ws = workspaces.find((w) => w.id === wsId) ?? workspaces.find((w) => w.kind === 'personal') ?? workspaces[0] ?? null;
-  const setWorkspace = (id: string) => { localStorage.setItem('vamira.ws', id); setWsId(id); };
+  const setWorkspace = (id: string) => { if (id !== ws?.id) forget(); localStorage.setItem('vamira.ws', id); setWsId(id); };
   const hideAfter = (ms: number) => { window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(null), ms); };
   const toast = (msg: string, action?: ToastAction) => { setToast({ msg, action }); hideAfter(action ? 8000 : 4000); };
 
   return (
-    <AppCtx.Provider value={{ user, workspaces, ws, loading, bootError, mfaPending, setWorkspace, refresh, toast, system }}>
+    <AppCtx.Provider value={{ user, workspaces, ws, loading, bootError, mfaPending, setWorkspace, refresh, toast, system, chat: { turns, setTurns, busy: chatBusy, setBusy: setChatBusy, epoch, lastSource } }}>
       {children}
       {/* Always mounted, so screen readers announce every message. */}
       <div className="toast-region" role="status">

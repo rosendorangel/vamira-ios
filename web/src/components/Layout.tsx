@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router';
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { api } from '../api';
 import { useApp, useTheme } from '../state';
 import { I } from '../icons';
@@ -20,10 +20,17 @@ const SECONDARY: Item[] = [
 
 export function WorkspaceSwitch() {
   const { workspaces, ws, setWorkspace } = useApp();
+  const { pathname, search } = useLocation();
+  const nav = useNavigate();
+  const change = (id: string) => {
+    setWorkspace(id);
+    // An open document, a search or a filter belongs to the workspace being left. Nothing of it may carry over.
+    if (/^\/documents\/./.test(pathname)) nav('/documents'); else if (search) nav(pathname, { replace: true });
+  };
   return (
     <div className="ws-wrap">
       <span className={`ws-dot ${ws?.kind === 'business' ? 'business' : ''}`} aria-hidden="true" />
-      <select className="select ws-switch" aria-label="Workspace" value={ws?.id ?? ''} onChange={(e) => setWorkspace(e.target.value)}>
+      <select className="select ws-switch" aria-label="Workspace" value={ws?.id ?? ''} onChange={(e) => change(e.target.value)}>
         {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}{w.name.toLowerCase() === w.kind ? '' : ` · ${w.kind === 'personal' ? 'Personal' : 'Business'}`}</option>)}
       </select>
     </div>
