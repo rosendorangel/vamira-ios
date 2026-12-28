@@ -8,3 +8,4 @@ docs/screenshots
 .env.*
 !.env.example
 .git
+*.vamira-backup

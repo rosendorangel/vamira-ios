@@ -57,3 +57,15 @@ Behaviour: blurry pages send the document to review with a plain reason; amount 
 **Migrations:** `document_pages.sharpness` (nullable; old pages are simply not flagged); `calendar_feeds.workspace_id` plus unique index on (user, workspace), primary key on user dropped. Rollback: revert; legacy rows still work with old code, but per-workspace rows would then each act as an all-workspace feed, so delete rows with a workspace_id first.
 
 **Verification:** typecheck clean; 57/57 tests; reference scenario 28/28 live with Gemini 3.5 Flash-Lite (`evidence/reference-live-session2.json`, run cost about $0.009); screenshots `evidence/screens/*-doc-d-blurry.png`, `*-settings-calendar.png` at 390 and 1440 px with no horizontal overflow. Self-reviewed only.
+
+## Session 3 (2026-12-28): backup and restore (VAM-013), feedback (VAM-014)
+
+**Backup.** `server/src/backup/{format,service}.ts` and `server/src/scripts/backup.ts` (`create`, `verify`, `restore`) write the whole install to one passphrase-encrypted file. Tables are read from one database snapshot, so it is safe while the app runs. Two-step secrets and documents are re-keyed on restore, so the target has its own master key. Restore needs an empty install and is all or nothing. Sign-in sessions are not included. `create` reads the file back before reporting success. `Back up Vamira.cmd` runs it on Windows.
+
+**Known limits.** If a document is deleted or reprocessed at the exact moment its file is being copied, the backup stops and asks to be run again. There is no schedule and no off-site copy yet. A lost passphrase cannot be recovered.
+
+**Feedback.** Settings has "Email feedback" (opens an email to hello@vamira.app, no document content added).
+
+**Verification.** 6 new tests (`backup.test.ts`): every table covered, row-for-row equality after restore under a different key, sign-in with two-step verification, nothing readable in the file, wrong passphrase, cut-short and altered files, no overwrite. Rehearsal on two real Postgres 17 databases with the demo library: 7 documents and 10 files restored, checksums of documents, files, pages, search chunks, deadlines and categories identical, sign-in and library worked on the copy. **Not tested:** `Back up Vamira.cmd` on Windows, and the command inside the built Docker image. Self-reviewed only.
+
+**Rollback.** Revert the PR. No schema change.

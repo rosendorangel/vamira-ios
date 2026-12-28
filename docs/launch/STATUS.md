@@ -1,26 +1,26 @@
 # Vamira launch status
 
-_Last updated: 2026-12-13 (session 2). Read this first when resuming._
+_Last updated: 2026-12-28 (session 3). Read this first when resuming._
 
 ## Where things are
 
 | Item | Value |
 |---|---|
-| Base | `main` at `7f993c7` (PR 5, Sorting room design) |
-| Working branch | `claude/project-thread-5cmpnb` (PR opened from this branch) |
+| Base | `main` at `cfa6b8b` (PR 9, design-audit edits). PRs 1 to 9 are all merged |
+| Working branch | `claude/project-thread-ybhb10` (session 3 PR) |
 | Live site | https://vamira.app (GitHub Pages from `site/`, deploys on push to `main` via `.github/workflows/pages.yml`) |
 | App | Not deployed anywhere. Runs locally only (Docker or `npm run dev`). |
 | AI | Gemini 3.5 Flash-Lite default, 3.8 Flash fallback. Free tier, synthetic documents only. |
 
-**Auto-deploy warning:** merging anything that touches `site/` into `main` publishes the website. This PR does not touch `site/`.
+**Auto-deploy warning:** merging anything that touches `site/` into `main` publishes the website. The session 3 PR does not touch `site/`.
 
 ## Release verdicts
 
 | Milestone | Verdict | Strongest evidence | What blocks it |
 |---|---|---|---|
-| Local demonstration | **Conditional go** (owner and synthetic documents only) | Reference scenario 28/28 live with Gemini (`evidence/reference-live-session2.json`); 57/57 automated tests | App runs only on a dev machine; blur threshold calibrated on synthetic photos only |
-| Private beta | **No-go** | | No hosted build, Gemini free tier forbids real documents (VAM-003), no feedback channel, no restore rehearsal |
-| Production / public | **No-go** | | All of the above plus privacy policy, terms, monitoring, backups |
+| Local demonstration | **Conditional go** (owner and synthetic documents only) | Reference scenario 28/28 live with Gemini (`evidence/reference-live-session2.json`); 63/63 automated tests | App runs only on a dev machine; blur threshold calibrated on synthetic photos only |
+| Private beta | **No-go** | | No hosted build, Gemini free tier forbids real documents (VAM-003), no privacy policy or terms for testers, no restore rehearsal on the host |
+| Production / public | **No-go** | | All of the above plus monitoring, scheduled backups |
 
 ## Completed this session
 
@@ -39,10 +39,16 @@ _Last updated: 2026-12-13 (session 2). Read this first when resuming._
 4. VAM-008 mitigated: summary warns when it may repeat a misread number or an unconfirmed date.
 5. Six-task competitor comparison (`competitor-comparison.md`): BuroBrain is the direct, live rival; Clerkly is waitlist-only.
 
+## Completed in session 3
+
+1. Merged PR 9 (Ro's design edits) after re-running the tests and build.
+2. VAM-013: one-file encrypted backup and restore, rehearsed between two real Postgres databases.
+3. VAM-014: "Email feedback" in Settings.
+
 ## Pending owner decisions (only Ro can do these)
 
 1. **VAM-003: Gemini billing** (about $1 a month at current volumes) before any real document. Needs your approval; costs money.
-2. ~~Review and merge PR 6 (sessions 1 and 2).~~ Merged 2026-12-14.
+2. **VAM-006: budget for a hosted beta** (Railway, about $5 to $8 a month at the 2026-12-07 comparison; re-check the price first).
 
 ## Reproduce
 
@@ -58,4 +64,4 @@ GEMINI_API_KEY=... npm run scenario:live --workspace server
 
 ## Next executable task
 
-VAM-005 (state the 60-page limit before upload) and VAM-010 (grow the labeled corpus to 30 documents / 50 questions with a held-out set). Then hands-on BuroBrain comparison and blur calibration on real phone photos, both of which need a phone (VAM-011).
+Draft privacy policy and beta terms for Ro's review, then VAM-010 (grow the labeled corpus to 30 documents / 50 questions with a held-out set). Then hands-on BuroBrain comparison and blur calibration on real phone photos, both of which need a phone (VAM-011).

@@ -55,13 +55,24 @@ Your documents survive stops, restarts and updates. **Never run `docker compose 
 
 ## Your data and the encryption key
 
-- Documents are encrypted with a key that Vamira creates on first start and keeps in its data volume. To save a copy, run `docker compose exec app cat /data/master.key` and store the output in your password manager.
-- To back up everything (database, encrypted files and the key) into a `backup` folder, run:
+- Documents are encrypted with a key that Vamira creates on first start and keeps in its data volume.
+- **To back up everything on Windows:** double-click **Back up Vamira.cmd** in the Vamira folder. It asks you to choose a passphrase and saves one encrypted file in `C:\Users\<you>\Vamira backups`. Copy that file to an external drive or cloud folder.
+- **On a Mac**, run this in the Vamira folder:
   ```
-  mkdir backup
-  docker compose exec db pg_dump -U vamira -f /tmp/vamira.sql vamira
-  docker compose cp db:/tmp/vamira.sql backup/vamira.sql
-  docker compose cp app:/data backup/files
+  docker compose exec app npx tsx src/scripts/backup.ts create /data/vamira.vamira-backup
+  docker compose cp app:/data/vamira.vamira-backup ~/
+  docker compose exec app rm /data/vamira.vamira-backup
   ```
-  Keep that folder somewhere safe, such as an external drive. It contains the key, so treat it like a password.
-- When you move to a hosted server for launch, you can either start fresh or bring your test data: copy the key above into the host's `VAMIRA_MASTER_KEY` setting and restore the database and files. I can help with that move when the time comes.
+- **Keep the passphrase in your password manager.** Without it the backup can't be opened by anyone, including us.
+
+### Restore a backup
+
+A backup holds every account, document, correction and reminder, and works on a different computer or host. It restores only into a new, empty Vamira (before you create an account), so it can never overwrite documents. In the Vamira folder, with the backup file copied there and renamed `restore.vamira-backup`:
+
+```
+docker compose cp restore.vamira-backup app:/data/restore.vamira-backup
+docker compose exec app npx tsx src/scripts/backup.ts restore /data/restore.vamira-backup
+docker compose exec app rm /data/restore.vamira-backup
+```
+
+Then sign in with your usual email and password. To check a backup without restoring it, use `verify` in place of `restore`.
