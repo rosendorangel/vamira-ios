@@ -30,9 +30,11 @@ A letter arrives, gets read, is sorted into the right slot and is stamped with t
 ## App (Operate, "achromatic ledger")
 
 - Chrome holds no colour. The primary button is near-black; evergreen goes only on data.
-- Deadlines are drawn as postmarks (`.date-chip`): an evergreen ring with the month and day.
+- Deadlines are drawn as postmarks (`.date-chip`): an evergreen ring with the month and day. Red ring when overdue, dashed amber when the date is not confirmed; the words beside it say the same.
+- A screen that failed to load must say so. It must never look empty or caught up.
 - The workspace switcher shows a mint or pink dot, so you always know which drawer you're in.
-- Section titles are sentence case at 15px; no tracked uppercase labels.
+- Section titles are sentence case at 16px; no tracked uppercase labels.
+- Links in running text are evergreen and underlined. They and the focus ring are the only evergreen that is not data.
 - Cards are flat (border, no shadow). Only floating things (ask bar, composer, toast) cast a shadow. No blur.
 - Dark theme stays true neutral; mint and pink become deep tints.
 

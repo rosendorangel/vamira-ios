@@ -1,100 +1,117 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { api, type Doc } from '../api';
-import { useApp, usePoll } from '../state';
-import { DocRow, Empty, StatusBadge, Confidence, fmtDate } from '../components/ui';
+import type { Doc } from '../api';
+import { useApp, usePoll, useResource } from '../state';
+import { Confidence, DocRow, PageHead, Segmented, StatusBadge } from '../components/ui';
+import { Empty, ErrorState, SkeletonList, StaleNotice } from '../components/states';
+import { fmtDate, plural } from '../lib/format';
 import { I } from '../icons';
 
 type View = 'list' | 'grid' | 'folders' | 'timeline' | 'entities';
+const VIEWS: { value: View; label: string; icon: keyof typeof I }[] = [
+  { value: 'list', label: 'List', icon: 'list' }, { value: 'grid', label: 'Grid', icon: 'grid' }, { value: 'folders', label: 'Folders', icon: 'folder' },
+  { value: 'timeline', label: 'Timeline', icon: 'clock' }, { value: 'entities', label: 'Senders', icon: 'mail' },
+];
+const savedView = () => { const v = localStorage.getItem('vamira.view'); return VIEWS.some((x) => x.value === v) ? (v as View) : 'list'; };
 
 export default function Documents() {
   const { ws } = useApp();
   const [params, setParams] = useSearchParams();
-  const [docs, setDocs] = useState<Doc[]>([]);
-  const [cats, setCats] = useState<any[]>([]);
-  const [view, setView] = useState<View>(() => (localStorage.getItem('vamira.view') as View) ?? 'list');
-  const [q, setQ] = useState(params.get('q') ?? '');
-  const [results, setResults] = useState<any[] | null>(null);
+  const [view, setView] = useState<View>(savedView);
+  const query = params.get('q') ?? '';
+  const [q, setQ] = useState(query);
   const status = params.get('status') ?? '';
   const category = params.get('category') ?? '';
   const sort = params.get('sort') ?? 'created';
   const trash = params.get('trash') === '1';
 
-  const load = useCallback(() => {
-    const qs = new URLSearchParams({ ...(status && { status }), ...(category && { category }), sort, ...(trash && { trash: '1' }) });
-    void api.get(`/api/workspaces/${ws!.id}/documents?${qs}`).then((r) => setDocs(r.documents));
-  }, [ws, status, category, sort, trash]);
-  useEffect(load, [load]);
-  useEffect(() => { void api.get(`/api/workspaces/${ws!.id}/categories`).then((r) => setCats(r.categories)); }, [ws]);
-  usePoll(load, docs.some((d) => d.status === 'processing'));
+  const qs = new URLSearchParams({ ...(status && { status }), ...(category && { category }), sort, ...(sort === 'title' || sort === 'name' ? { order: 'asc' } : {}), ...(trash && { trash: '1' }) });
+  const list = useResource<{ documents: Doc[] }>(`/api/workspaces/${ws!.id}/documents?${qs}`);
+  const cats: any[] = useResource<{ categories: any[] }>(`/api/workspaces/${ws!.id}/categories`).data?.categories ?? [];
+  // While a filter changes, the last list stays on screen (dimmed) instead of flashing empty.
+  const loaded = (list.data ?? list.previous)?.documents ?? null;
+  // The server orders by character code, which puts "a.txt" after "Water". People expect A to Z regardless of case.
+  const by = sort === 'title' ? 'title' : sort === 'name' ? 'filename' : null;
+  const docs = by && loaded ? [...loaded].sort((a, b) => (a[by] ?? a.originalFilename).localeCompare(b[by] ?? b.originalFilename, undefined, { numeric: true })) : loaded;
+  const updating = !list.data && !!list.previous && !list.error;
+  usePoll(list.reload, !!list.data?.documents.some((d) => d.status === 'processing'));
   useEffect(() => { localStorage.setItem('vamira.view', view); }, [view]);
+  useEffect(() => setQ(query), [query]);
 
-  async function search(e?: React.FormEvent) {
-    e?.preventDefault();
-    if (!q.trim()) { setResults(null); return; }
-    const r = await api.get(`/api/workspaces/${ws!.id}/search?q=${encodeURIComponent(q)}${category ? `&category=${category}` : ''}`);
-    setResults(r.results);
-  }
-  const setParam = (k: string, v: string) => { const p = new URLSearchParams(params); v ? p.set(k, v) : p.delete(k); setParams(p); };
+  const setParam = (k: string, v: string) => { const p = new URLSearchParams(params); v ? p.set(k, v) : p.delete(k); setParams(p, { replace: true }); };
+  const filtered = !!(status || category);
+  const clearFilters = () => { const p = new URLSearchParams(params); p.delete('status'); p.delete('category'); setParams(p, { replace: true }); };
+  const search = (e: React.FormEvent) => { e.preventDefault(); setParam('q', q.trim()); };
 
   return (
     <div className="page">
-      <div className="page-head">
-        <div><h1>{trash ? 'Trash' : 'Documents'}</h1><div className="sub">{docs.length} {trash ? 'in Trash' : 'documents'} in {ws!.name}</div></div>
-        <div className="actions">
-          <div className="segmented" role="tablist" aria-label="View">
-            {([['list', 'list'], ['grid', 'grid'], ['folders', 'folder'], ['timeline', 'clock'], ['entities', 'link']] as const).map(([v, icon]) => {
-              const Icon = I[icon];
-              return <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)} title={v[0].toUpperCase() + v.slice(1)} aria-label={`${v} view`}><Icon width={15} /></button>;
-            })}
-          </div>
-          <Link to="/scan" className="btn primary"><I.plus width={16} />Add</Link>
-        </div>
+      <PageHead title={trash ? 'Trash' : 'Documents'} sub={list.data ? <span role="status">{plural(list.data.documents.length, 'document')} {trash ? 'in Trash' : `in ${ws!.name}`}{filtered && ', filtered'}</span> : ws!.name}>
+        <Link to="/scan" className="btn primary"><I.plus width={16} aria-hidden="true" />Add</Link>
+      </PageHead>
+
+      <div className="toolbar">
+        <form className="askbar compact" onSubmit={search} role="search">
+          <I.search className="faint" width={16} aria-hidden="true" />
+          <input type="search" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setParam('q', ''); }} placeholder="Search, e.g. refrigerator warranty" aria-label="Search documents" enterKeyHint="search" />
+          {q.trim() && q.trim() !== query && <button className="btn primary sm">Search</button>}
+        </form>
+        {!query && <Segmented label="View" value={view} options={VIEWS} onChange={setView} />}
+      </div>
+      <div className="filters">
+        {!query && <select className="select" value={status} onChange={(e) => setParam('status', e.target.value)} aria-label="Status">
+          <option value="">All statuses</option><option value="filed">Filed</option><option value="needs_review">Needs review</option><option value="processing">Processing</option><option value="failed">Failed</option>
+        </select>}
+        <select className="select" value={category} onChange={(e) => setParam('category', e.target.value)} aria-label="Category">
+          <option value="">All categories</option>{cats.filter((c) => c.count > 0 || c.id === category).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.count})</option>)}
+        </select>
+        {!query && <select className="select" value={sort} onChange={(e) => setParam('sort', e.target.value)} aria-label="Sort by">
+          <option value="created">Recently added</option><option value="date">Document date</option><option value="title">Title</option><option value="name">File name</option>
+        </select>}
+        {!query && <button type="button" className={`btn ${trash ? '' : 'ghost'}`} aria-pressed={trash} onClick={() => setParam('trash', trash ? '' : '1')}>{trash ? <><I.left width={15} aria-hidden="true" />Leave Trash</> : <><I.trash width={15} aria-hidden="true" />Trash</>}</button>}
       </div>
 
-      <form className="row" style={{ marginBottom: 14, flexWrap: 'wrap' }} onSubmit={search}>
-        <div className="askbar" style={{ flex: '1 1 320px', height: 40, boxShadow: 'none' }}>
-          <I.search className="faint" width={16} />
-          <input value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setResults(null); }} placeholder="Search by meaning, e.g. “refrigerator warranty”" aria-label="Search documents" />
-        </div>
-        <select className="select" style={{ width: 'auto' }} value={status} onChange={(e) => setParam('status', e.target.value)} aria-label="Status filter">
-          <option value="">All statuses</option><option value="filed">Filed</option><option value="needs_review">Needs review</option><option value="processing">Processing</option><option value="failed">Failed</option>
-        </select>
-        <select className="select" style={{ width: 'auto' }} value={category} onChange={(e) => setParam('category', e.target.value)} aria-label="Category filter">
-          <option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.count})</option>)}
-        </select>
-        <select className="select" style={{ width: 'auto' }} value={sort} onChange={(e) => setParam('sort', e.target.value)} aria-label="Sort">
-          <option value="created">Recently added</option><option value="date">Document date</option><option value="title">Title</option><option value="name">File name</option>
-        </select>
-        <button type="button" className={`btn ${trash ? '' : 'ghost'}`} onClick={() => setParam('trash', trash ? '' : '1')}><I.trash width={15} />Trash</button>
-      </form>
-
-      {results ? (
-        <div className="card list">
-          {results.length ? results.map((r) => (
-            <Link key={r.documentId} to={`/documents/${r.documentId}?page=${r.page}`} className="list-row">
-              <div className="doc-icon">p.{r.page}</div>
-              <div style={{ minWidth: 0 }}><div className="row-title">{r.title}</div><div className="row-meta">…{r.text.slice(0, 160)}…</div></div>
-              <span className="faint">{r.category}</span>
-            </Link>)) : <Empty icon="search" title="No matches">Try different words, or ask the assistant.</Empty>}
-        </div>
-      ) : !docs.length ? (
-        <div className="card"><Empty icon={trash ? 'trash' : 'docs'} title={trash ? 'Trash is empty' : 'No documents match'}>{trash ? '' : <Link to="/scan" style={{ color: 'var(--accent)' }}>Scan or upload a document</Link>}</Empty></div>
-      ) : view === 'list' ? <div className="card list">{docs.map((d) => <DocRow key={d.id} d={d} />)}</div>
-        : view === 'grid' ? <GridView docs={docs} />
-        : view === 'folders' ? <FolderView docs={docs} cats={cats} />
-        : view === 'timeline' ? <TimelineView docs={docs} />
-        : <EntityView docs={docs} />}
+      {query ? <SearchResults wsId={ws!.id} q={query} category={category} onClear={() => { setQ(''); setParam('q', ''); }} />
+        : !docs || (list.error && !list.data) ? (list.error ? <ErrorState what="your documents" error={list.error} onRetry={list.reload} /> : <SkeletonList rows={6} label="Loading your documents" />)
+        : <div className={updating ? 'updating' : ''} aria-busy={updating}>
+            {list.error && <StaleNotice onRetry={list.reload} />}
+            {!docs.length ? <div className="card">{
+              trash ? <Empty icon="trash" title="Trash is empty">Documents you move to Trash can be restored from here.</Empty>
+                : filtered ? <Empty icon="search" title="No documents match these filters" action={<button className="btn" onClick={clearFilters}>Clear filters</button>} />
+                : <Empty icon="docs" title="No documents yet" action={<Link to="/scan" className="btn primary">Scan or upload</Link>}>Add a document and Vamira names it and files it for you.</Empty>}</div>
+              : view === 'list' ? <div className="card list">{docs.map((d) => <DocRow key={d.id} d={d} />)}</div>
+              : view === 'grid' ? <GridView docs={docs} />
+              : view === 'folders' ? <FolderView docs={docs} cats={cats} />
+              : view === 'timeline' ? <TimelineView docs={docs} />
+              : <EntityView docs={docs} />}
+          </div>}
     </div>
+  );
+}
+
+function SearchResults({ wsId, q, category, onClear }: { wsId: string; q: string; category: string; onClear: () => void }) {
+  const { data, error, reload } = useResource<{ results: any[] }>(`/api/workspaces/${wsId}/search?q=${encodeURIComponent(q)}${category ? `&category=${category}` : ''}`);
+  if (!data) return error ? <ErrorState what="search results" error={error} onRetry={reload}><button className="btn ghost" onClick={onClear}>Clear search</button></ErrorState> : <SkeletonList rows={4} label="Searching" />;
+  return (
+    <section>
+      <div className="row between results-head"><h2 className="section-title" role="status">{plural(data.results.length, 'result')} for “{q}”</h2><button className="btn ghost sm" onClick={onClear}>Clear search</button></div>
+      <div className="card list">
+        {data.results.length ? data.results.map((r) => (
+          <Link key={r.documentId} to={`/documents/${r.documentId}?page=${r.page}`} className="list-row">
+            <div className="doc-icon">p.{r.page}</div>
+            <div className="row-main"><div className="row-title">{r.title}</div><div className="row-meta">…{r.text.slice(0, 160)}…</div></div>
+            <span className="row-side optional faint">{r.category}</span>
+          </Link>)) : <Empty icon="search" title="No matches" action={<Link className="btn" to={`/assistant?q=${encodeURIComponent(q)}`}>Ask the assistant instead</Link>}>Try fewer or different words.</Empty>}
+      </div>
+    </section>
   );
 }
 
 function GridView({ docs }: { docs: Doc[] }) {
   return <div className="grid-view">{docs.map((d) => (
     <Link key={d.id} to={`/documents/${d.id}`} className="card tile">
-      <div className="row" style={{ justifyContent: 'space-between' }}><span className="faint" style={{ fontSize: 12 }}>{d.category ?? 'Unfiled'}</span>{d.status !== 'filed' && <StatusBadge status={d.status} />}</div>
-      <div style={{ fontWeight: 600, lineHeight: 1.3 }}>{d.title ?? d.originalFilename}</div>
-      <div className="muted" style={{ fontSize: 12.5, marginTop: 'auto' }}>{d.issuer ?? '—'}<br />{fmtDate(d.docDate)}</div>
+      <div className="row between"><span className="row-meta">{d.category ?? 'Unfiled'}</span>{d.status !== 'filed' && <StatusBadge status={d.status} />}</div>
+      <div className="tile-title">{d.title ?? d.originalFilename}</div>
+      <div className="row-meta wrap" style={{ marginTop: 'auto' }}>{d.issuer ?? 'Sender unknown'}<br />{d.docDate ? fmtDate(d.docDate) : 'No date'}</div>
       {d.status === 'filed' && <Confidence value={d.confidence} />}
     </Link>))}</div>;
 }
@@ -103,7 +120,7 @@ function FolderView({ docs, cats }: { docs: Doc[]; cats: any[] }) {
   const groups = useMemo(() => cats.map((c) => ({ c, items: docs.filter((d) => d.categoryId === c.id) })).filter((g) => g.items.length), [docs, cats]);
   const unfiled = docs.filter((d) => !d.categoryId);
   return <div className="stack">
-    {groups.map((g) => <section key={g.c.id}><h2 className="section-title"><I.folder width={14} />{g.c.name} · {g.items.length}</h2><div className="card list">{g.items.map((d) => <DocRow key={d.id} d={d} />)}</div></section>)}
+    {groups.map((g) => <section key={g.c.id}><h2 className="section-title"><I.folder width={15} aria-hidden="true" />{g.c.name} · {g.items.length}</h2><div className="card list">{g.items.map((d) => <DocRow key={d.id} d={d} />)}</div></section>)}
     {unfiled.length > 0 && <section><h2 className="section-title">Not yet filed</h2><div className="card list">{unfiled.map((d) => <DocRow key={d.id} d={d} />)}</div></section>}
   </div>;
 }
@@ -112,15 +129,14 @@ function TimelineView({ docs }: { docs: Doc[] }) {
   const sorted = [...docs].sort((a, b) => (b.docDate ?? b.createdAt).localeCompare(a.docDate ?? a.createdAt));
   const groups = new Map<string, Doc[]>();
   for (const d of sorted) { const k = new Date((d.docDate ?? d.createdAt.slice(0, 10)) + 'T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); groups.set(k, [...(groups.get(k) ?? []), d]); }
-  return <div>{[...groups].map(([k, items]) => <div key={k}><div className="timeline-month">{k}</div><div className="card list">{items.map((d) => <DocRow key={d.id} d={d} />)}</div></div>)}</div>;
+  return <div>{[...groups].map(([k, items]) => <div key={k}><h2 className="timeline-month">{k}</h2><div className="card list">{items.map((d) => <DocRow key={d.id} d={d} />)}</div></div>)}</div>;
 }
 
 /** Phase 1 entity view groups by issuing organisation. Full entity graph (assets, properties, people) is Phase 2. */
 function EntityView({ docs }: { docs: Doc[] }) {
   const groups = new Map<string, Doc[]>();
-  for (const d of docs) { const k = d.issuer ?? 'Unknown organisation'; groups.set(k, [...(groups.get(k) ?? []), d]); }
+  for (const d of docs) { const k = d.issuer ?? 'Sender unknown'; groups.set(k, [...(groups.get(k) ?? []), d]); }
   return <div className="stack">
-    <div className="sim" style={{ alignSelf: 'flex-start' }}>Organisations only for now. Assets, properties and people links arrive in Phase 2.</div>
     {[...groups].sort((a, b) => b[1].length - a[1].length).map(([k, items]) => <section key={k}><h2 className="section-title">{k} · {items.length}</h2><div className="card list">{items.map((d) => <DocRow key={d.id} d={d} />)}</div></section>)}
   </div>;
 }
