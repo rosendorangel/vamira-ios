@@ -85,10 +85,11 @@ function choices(buttons, pick) {
 
     run($('.scan'), [[wide ? 1 : .7, { opacity: 0, transform: 'translateY(-130px)' }], [wide ? 1.05 : .75, { opacity: 1, transform: 'translateY(-130px)', easing: 'cubic-bezier(.4, 0, .6, 1)' }], [1.5, { opacity: 1, transform: `translateY(${A.offsetHeight - 60}px)` }], [1.58, { opacity: 0, transform: `translateY(${A.offsetHeight - 60}px)` }]]);
     // The value itself keeps its place on the paper. Its highlight appears as the scan passes and turns solid when it becomes the source.
-    const plain = { backgroundColor: 'rgb(31 95 79 / 0)', color: '#17213b' }, read = { backgroundColor: 'rgb(31 95 79 / .16)', color: '#17213b' };
+    const token = (n) => getComputedStyle(root).getPropertyValue(n).trim(), ink = token('--ink'), source = token('--source');
+    const plain = { backgroundColor: `${source}00`, color: ink }, read = { backgroundColor: `${source}29`, color: ink };
     run(fact('total'), [[1.2, plain], [1.32, read], [3.9, read], [4.4, plain]]);
-    run(fact('due'), [[1.26, plain], [1.38, read], [4.1, read], [4.55, { backgroundColor: '#1f5f4f', color: '#fff' }]]);
-    run(A.querySelector('.pg-head'), [[1.05, { color: '#17213b' }], [1.2, { color: '#1f5f4f' }], [1.7, { color: '#17213b' }]]);
+    run(fact('due'), [[1.26, plain], [1.38, read], [4.1, read], [4.55, { backgroundColor: source, color: '#fff' }]]);
+    run(A.querySelector('.pg-head'), [[1.05, { color: ink }], [1.2, { color: source }], [1.7, { color: ink }]]);
 
     // A value lifts off the paper (or its row) into the card that uses it.
     const lift = (card, from, start) => {
