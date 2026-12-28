@@ -29,7 +29,8 @@ Vamira is designed toward common privacy and security expectations for personal 
 - **Audit log:** uploads, edits, approvals, downloads, deletions, exports, assistant queries and MFA changes, with user and IP.
 - **AI transparency:** each document shows which provider and model classified it; Activity shows tokens, cost and latency; simulated results are labelled.
 - **Training:** Vamira does not use documents for training. Paid API tiers of Gemini, Claude and OpenAI generally exclude API data from training, but terms differ by tier and change; confirm the current terms for the account you use, especially Gemini's free tier.
-- **Retention and deletion:** Trash plus permanent deletion that removes encrypted blobs and all derived rows. Configurable automatic retention policies and backups are Phase 2 (use managed Postgres point-in-time recovery and storage versioning meanwhile).
+- **Retention and deletion:** Trash plus permanent deletion that removes encrypted blobs and all derived rows. Configurable automatic retention policies are Phase 2.
+- **Backups:** one file per install, encrypted with a passphrase (scrypt, then AES-256-GCM per frame, each bound to its position so frames can't be dropped or reordered). It contains every account, password hash and document, but not the master key. Restore works only on an empty install. Permanently deleted documents remain in older backup files until you delete those files. Backups are started by hand; scheduled backups come with hosting.
 - **Sharing links:** not offered in Phase 1. Expiring links are planned with explicit per-document permissions.
 
 ## Prompt-injection defence in depth

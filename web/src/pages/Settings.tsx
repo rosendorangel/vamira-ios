@@ -126,6 +126,12 @@ export default function Settings() {
         </section>
 
         <section className="card card-pad">
+          <h2 className="section-title">Send feedback</h2>
+          <div className="muted lead">Tell us what was confusing, wrong or missing. This opens an email to the Vamira team. Nothing from your documents is added to it.</div>
+          <div className="row wrap"><a className="btn" href="mailto:hello@vamira.app?subject=Vamira%20feedback">Email feedback</a><span className="hint mono">hello@vamira.app</span></div>
+        </section>
+
+        <section className="card card-pad">
           <h2 className="section-title">Your data</h2>
           <div className="row wrap">
             {isOwner && <a className="btn" href={`/api/workspaces/${ws!.id}/export`}><I.download width={15} aria-hidden="true" />Export metadata (JSON)</a>}
