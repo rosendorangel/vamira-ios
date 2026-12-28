@@ -109,6 +109,7 @@
 
 <!-- Ask, answer, source. The third question has no answer on purpose -->
 <section class="ask" id="ask">
+  <div class="ask__copy">
   <h2>Ask for the answer, not the file.</h2>
   <div class="ask__qs" role="radiogroup" aria-label="Sample questions">
     <button type="button" role="radio" aria-checked="true" data-q="car">When does my car registration run out?</button>
@@ -119,6 +120,13 @@
     <p class="ask__a">On 28 February 2027, for the 2022 Subaru Outback.</p>
     <figure class="cite"><figcaption>Vehicle registration card, page&nbsp;1</figcaption><blockquote>Issued 2026-02-10. <mark>Registration expires <span class="nb">2027-02-28.</span></mark> Fee paid $212.00.</blockquote></figure>
   </div>
+  </div>
+  <figure class="hand">
+    <div class="hand__pocket">
+      <video id="clip" src="img/ask.mp4" poster="img/ask-poster.webp" width="624" height="1280" muted loop playsinline preload="metadata" aria-label="Screen recording of Vamira on a phone. Someone types: When does my homeowners policy expire? Vamira answers April 1, 2027 and links to pages 1 and 2 of the policy."></video>
+    </div>
+    <figcaption>Recorded in the app. <button type="button" id="clip-toggle">Play</button></figcaption>
+  </figure>
 </section>
 
 <!-- After filing: each letter waits in the month it matters -->
@@ -132,29 +140,31 @@
     </ol>
   </div>
   <ol class="months" aria-label="Sample deadlines from January to June 2027">
-    <li><div class="pocket"><span class="pocket__page">Electric bill<b>20</b></span></div><span class="pocket__m">January</span></li>
-    <li><div class="pocket"><span class="pocket__page">Car registration<b>28</b></span></div><span class="pocket__m">February</span></li>
-    <li><div class="pocket pocket--biz"><span class="pocket__page">Lease notice<b>2</b></span></div><span class="pocket__m">March</span></li>
-    <li><div class="pocket"><span class="pocket__page">Home insurance<b>1</b></span></div><span class="pocket__m">April</span></li>
-    <li><div class="pocket pocket--biz"><span class="pocket__page">Lease ends<b>31</b></span></div><span class="pocket__m">May</span></li>
-    <li><div class="pocket"></div><span class="pocket__m">June <small>Nothing due</small></span></li>
+    <li class="pocket"><span class="pocket__page">Electric bill<b>20</b></span><span class="pocket__m">January</span></li>
+    <li class="pocket"><span class="pocket__page">Car registration<b>28</b></span><span class="pocket__m">February</span></li>
+    <li class="pocket pocket--biz"><span class="pocket__page">Lease notice<b>2</b></span><span class="pocket__m">March</span></li>
+    <li class="pocket"><span class="pocket__page">Home insurance<b>1</b></span><span class="pocket__m">April</span></li>
+    <li class="pocket pocket--biz"><span class="pocket__page">Lease ends<b>31</b></span><span class="pocket__m">May</span></li>
+    <li class="pocket"><span class="pocket__m">June <small>Nothing due</small></span></li>
   </ol>
 </section>
 
 <!-- The real app -->
 <section class="look" id="look">
-  <div class="look__head">
-    <h2>This is the app.</h2>
-    <div class="look__tabs" role="tablist" aria-label="App screens">
-      <button role="tab" id="s-home" aria-controls="screen" aria-selected="true" data-src="img/home.webp" data-alt="Vamira home: a question bar, one overdue task, one document to review, recent documents and deadlines.">Home</button>
-      <button role="tab" id="s-detail" aria-controls="screen" aria-selected="false" data-src="img/detail.webp" data-alt="A scanned insurance policy beside its summary, important dates and details, each with a page number.">One document</button>
-      <button role="tab" id="s-ask" aria-controls="screen" aria-selected="false" data-src="img/assistant.webp" data-alt="The assistant answering when a homeowners policy expires, with two numbered sources.">Assistant</button>
-      <button role="tab" id="s-tasks" aria-controls="screen" aria-selected="false" data-src="img/tasks.webp" data-alt="Deadlines found in documents, one overdue and three later, each with a date.">Deadlines</button>
-    </div>
-  </div>
-  <div class="look__stage">
-    <div class="look__screen" id="screen" role="tabpanel" aria-labelledby="s-home"><img id="screen-img" src="img/home.webp" width="1760" height="1100" loading="lazy" alt="Vamira home: a question bar, one overdue task, one document to review, recent documents and deadlines."></div>
-    <img class="look__phone" src="img/phone.webp" width="780" height="1688" loading="lazy" alt="Vamira on an iPhone, with a round camera button for scanning.">
+  <h2>This is the app.</h2>
+  <div class="look__set">
+    <figure class="shot shot--wide">
+      <picture><source media="(max-width: 700px)" srcset="img/home-phone.webp" width="780" height="1400"><img src="img/home.webp" width="2000" height="1250" loading="lazy" alt="Vamira home: a question bar, one overdue task, one document to review, recent documents and deadlines."></picture>
+      <figcaption><strong>Home</strong> opens on what needs you: one bill overdue, one document to check.</figcaption>
+    </figure>
+    <figure class="shot">
+      <picture><source media="(max-width: 700px)" srcset="img/detail-phone.webp" width="780" height="1400"><img src="img/detail.webp" width="1400" height="1101" loading="lazy" alt="A scanned insurance policy beside its summary and its expiry date, marked page 2."></picture>
+      <figcaption><strong>Each document</strong> sits beside what was read from it, with page numbers.</figcaption>
+    </figure>
+    <figure class="shot shot--tall">
+      <picture><img src="img/tasks-phone.webp" width="780" height="1400" loading="lazy" alt="Deadlines on a phone: one overdue electricity bill, then a car registration and a home policy."></picture>
+      <figcaption><strong>Deadlines</strong> come from your documents.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -175,16 +185,16 @@
 
 <section class="faq" id="questions">
   <h2>Questions people ask first</h2>
-  <div class="faq__list">
-    <details name="faq" open><summary>Where are my documents kept?</summary><p>On the computer or server that runs Vamira, encrypted with AES-256. The original file is kept exactly as you gave it, alongside a cleaned-up PDF and the text Vamira read.</p></details>
-    <details name="faq"><summary>Which AI reads them?</summary><p>Google Gemini by default. Claude, OpenAI or a model on your own machine can be used instead, and you can switch outside AI off for any workspace. Account numbers and similar details are masked before anything leaves.</p></details>
-    <details name="faq"><summary>What happens when it isn't sure?</summary><p>The document goes to “Needs your review” with the reasons listed, for example a blurry first page. Nothing is filed until you say it looks right.</p></details>
-    <details name="faq"><summary>What can I add?</summary><p>Photos from your camera, including iPhone HEIC pictures, PDFs (scanned ones too), Word and Excel files, and plain text. Several photos can become one document.</p></details>
-    <details name="faq"><summary>Does it work on my iPhone?</summary><p>Yes, through Safari: open Vamira and choose Add to Home Screen. A native iPhone app is being prepared.</p></details>
-    <details name="faq"><summary>How do reminders work?</summary><p>Vamira finds due dates, renewals and expiries in your documents and publishes them as a private calendar feed, with reminders a week and a day before.</p></details>
-    <details name="faq"><summary>Can I take everything with me?</summary><p>Yes. Export a whole workspace, originals and details, whenever you like.</p></details>
-    <details name="faq"><summary>What will it cost?</summary><p>Pricing hasn't been set. Vamira is in early testing, and we'll say plainly before anything costs money.</p></details>
-  </div>
+  <dl class="faq__list">
+    <div><dt>Where are my documents kept?</dt><dd>On the computer or server that runs Vamira, encrypted with AES-256. The original file is kept exactly as you gave it, alongside a cleaned-up PDF and the text Vamira read.</dd></div>
+    <div><dt>Which AI reads them?</dt><dd>Google Gemini by default. Claude, OpenAI or a model on your own machine can be used instead, and you can switch outside AI off for any workspace. Account numbers and similar details are masked before anything leaves.</dd></div>
+    <div><dt>What happens when it isn't sure?</dt><dd>The document goes to “Needs your review” with the reasons listed, for example a blurry first page. Nothing is filed until you say it looks right.</dd></div>
+    <div><dt>What can I add?</dt><dd>Photos from your camera, including iPhone HEIC pictures, PDFs (scanned ones too), Word and Excel files, and plain text. Several photos can become one document.</dd></div>
+    <div><dt>Does it work on my iPhone?</dt><dd>Yes, through Safari: open Vamira and choose Add to Home Screen. A native iPhone app is being prepared.</dd></div>
+    <div><dt>How do reminders work?</dt><dd>Vamira finds due dates, renewals and expiries in your documents and publishes them as a private calendar feed, with reminders a week and a day before.</dd></div>
+    <div><dt>Can I take everything with me?</dt><dd>Yes. Export a whole workspace, originals and details, whenever you like.</dd></div>
+    <div><dt>What will it cost?</dt><dd>Pricing hasn't been set. Vamira is in early testing, and we'll say plainly before anything costs money.</dd></div>
+  </dl>
 </section>
 
 <!-- Early access: the envelope is addressed as you type -->
@@ -204,7 +214,7 @@
   </form>
   <div class="mail" aria-hidden="true">
     <p class="mail__from"><svg class="mark"><use href="#mark"/></svg>Vamira</p>
-    <div class="mail__window"><span id="mail-name">Household</span><span id="mail-kind">Personal papers</span><span>Vamira early access</span></div>
+    <div class="mail__window"><p id="mail-name">Household</p><p id="mail-kind">Personal papers</p><p>Vamira early access</p></div>
   </div>
 </section>
 

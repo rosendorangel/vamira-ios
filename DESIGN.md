@@ -24,11 +24,11 @@ An envelope is opened, the letter inside is read, and the envelope becomes its r
 
 - Hero: the logo at full scale. A letter rises out of an envelope; its key values are highlighted; the envelope front carries the name, folder and date. Choosing another letter drops this one back in and brings the next out. Business letters turn the envelope pink.
 - Colour owns whole regions: deep green, pink, white, mint. No region uses a gradient.
-- Type: one family, 650 weight for headings. Headlines three lines at most. No eyebrows, no monospace, no section numbers.
+- Type: one family, 650 weight for headings. Seven sizes (16, 18, 22, 28, 36, 61, 96 px at desktop). Headlines two lines at most. No eyebrows, no monospace, no section numbers.
 - Buttons are 6 px rectangles. Paper has the cut corner; buttons do not.
-- Shadows only where paper or a screen sits above a field.
-- Motion: the letter is the one authored moment. Highlights sweep when a value is chosen. Everything is still under reduced motion.
-- App screens are real, taken from the seeded demo account with Gemini reading the documents.
+- No shadows and no thin divider lines. Things separate by space, by a pale tint (`--pale`) or by a whole field of colour. The one rule is the letterhead line on the sample letter.
+- Motion: things rise out of pockets. The hero letter leads; the phone and the month pages repeat it as you scroll; other parts settle into place once. The assistant recording plays only on screen and has a Pause button. Under reduced motion nothing moves and nothing is hidden. The early-access form never animates.
+- App screens are real, taken from the seeded demo account with Gemini reading the documents. Each has a phone version (`*-phone.webp`) so the text stays readable. `site/img/ask.mp4` is a real recording of one question.
 - `site/sw.js` must stay. The old travel site left a service worker in visitors' browsers that keeps showing its saved page; this file removes it.
 
 ## App (Operate, "achromatic ledger")
@@ -45,4 +45,4 @@ An envelope is opened, the letter inside is read, and the envelope becomes its r
 ## Checks
 
 - Look at 1440, 820, 390 and 320 px. No sideways scroll at any of them.
-- Run `impeccable detect` on `site/` after changes.
+- Run `impeccable detect` and the design-taste `inspect.mjs` on `site/` after changes.
