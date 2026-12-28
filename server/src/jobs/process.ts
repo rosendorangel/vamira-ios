@@ -136,7 +136,7 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   const filename = userEdits.has('filename') ? doc.filename : buildFilename(doc.naming_template, { date: eff.docDate, issuer: eff.issuer, type: eff.docType, description: eff.title }, ext);
   const oldDerivatives = (await db.query<{ storage_key: string }>(`SELECT storage_key FROM document_files WHERE document_id=$1 AND kind='derivative_pdf'`, [documentId])).rows;
 
-  await db.tx(async (t) => {
+  const saved = db.tx(async (t) => {
     for (const tbl of ['document_pages', 'chunks']) await t.query(`DELETE FROM ${tbl} WHERE document_id=$1`, [documentId]);
     await t.query(`DELETE FROM document_fields WHERE document_id=$1 AND source<>'user'`, [documentId]);
     await t.query(`DELETE FROM deadlines WHERE document_id=$1 AND source<>'user'`, [documentId]);
@@ -168,6 +168,8 @@ export async function processDocument(ctx: AppContext, documentId: string) {
     await t.query('INSERT INTO classification_history (id,document_id,actor,changes) VALUES ($1,$2,$3,$4)',
       [uuid(), documentId, 'ai', JSON.stringify({ provider: provider.name, model: raw.usage.model ?? provider.model, category: c.category, document_type: c.document_type, confidence: c.confidence, filename })]);
   });
+  // If the document was deleted while it was being read, don't leave its PDF behind on disk.
+  try { await saved; } catch (e) { if (derivative) await storage.delete(derivative.key); throw e; }
   for (const o of oldDerivatives) await storage.delete(o.storage_key);
 }
 

@@ -4,6 +4,7 @@ import { useApp } from '../state';
 import { Field, PageHead } from '../components/ui';
 import { deviceLabel, fmtDate } from '../lib/format';
 import { I } from '../icons';
+import { Dialog } from '../components/Dialog';
 
 function CalendarFeed() {
   const { toast, ws } = useApp();
@@ -39,6 +40,36 @@ function CalendarFeed() {
           {enabled && <><span className="hint">A link is active. A new one replaces it.</span><button className="btn ghost" onClick={off}>Turn off</button></>}
         </div>
       )}
+    </section>
+  );
+}
+
+function DeleteAccount() {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const close = () => { setOpen(false); setPassword(''); setTyped(''); setErr(''); };
+  const submit = async () => {
+    setBusy(true); setErr('');
+    try { await api.del('/api/auth/account', { password, confirm: typed }); location.href = '/'; }
+    catch (e: any) { setErr(`Nothing was deleted. ${e.message}`); setBusy(false); }
+  };
+  return (
+    <section className="card card-pad">
+      <h2 className="section-title">Delete account</h2>
+      <div className="muted lead">Deletes your account and every document, reminder and setting in all your workspaces. Download any originals you want to keep first.</div>
+      <button className="btn danger" onClick={() => setOpen(true)}>Delete my account</button>
+      {open && <Dialog title="Delete your account?" onClose={close}>
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+          <div className="muted">This covers <b>all your workspaces</b>, not only the one you have open. It cannot be undone. Copies can remain in backup files until those are deleted.</div>
+          {err && <div className="notice danger" role="alert"><I.alert width={16} aria-hidden="true" /><span>{err}</span></div>}
+          <Field label="Your password">{(p) => <input {...p} className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>
+          <Field label="Type DELETE to confirm">{(p) => <input {...p} className="input" autoComplete="off" autoCapitalize="characters" value={typed} onChange={(e) => setTyped(e.target.value)} />}</Field>
+          <div className="dialog-actions"><button type="button" className="btn" onClick={close}>Cancel</button><button className="btn danger-solid" disabled={busy || !password || typed !== 'DELETE'}>Delete my account</button></div>
+        </form>
+      </Dialog>}
     </section>
   );
 }
@@ -139,6 +170,8 @@ export default function Settings() {
           </div>
           <div className="hint">Original files can be downloaded from each document. A single-archive export with originals and folders is planned.</div>
         </section>
+
+        <DeleteAccount />
       </div>
     </div>
   );

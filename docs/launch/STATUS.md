@@ -6,7 +6,7 @@ _Last updated: 2026-12-28 (session 3). Read this first when resuming._
 
 | Item | Value |
 |---|---|
-| Base | `main` at `e681e80` (PR 10, backup and feedback). PRs 1 to 10 are all merged |
+| Base | `main` at `c832965` (PR 11, external AI fix). PRs 1 to 11 are all merged |
 | Working branch | `claude/project-thread-ybhb10` (session 3 PR) |
 | Live site | https://vamira.app (GitHub Pages from `site/`, deploys on push to `main` via `.github/workflows/pages.yml`) |
 | App | Not deployed anywhere. Runs locally only (Docker or `npm run dev`). |
@@ -18,7 +18,7 @@ _Last updated: 2026-12-28 (session 3). Read this first when resuming._
 
 | Milestone | Verdict | Strongest evidence | What blocks it |
 |---|---|---|---|
-| Local demonstration | **Conditional go** (owner and synthetic documents only) | Reference scenario 28/28 live with Gemini (`evidence/reference-live-session2.json`); 66/66 automated tests | App runs only on a dev machine; blur threshold calibrated on synthetic photos only |
+| Local demonstration | **Conditional go** (owner and synthetic documents only) | Reference scenario 28/28 live with Gemini (`evidence/reference-live-session2.json`); 70/70 automated tests | App runs only on a dev machine; blur threshold calibrated on synthetic photos only |
 | Private beta | **No-go** | | No hosted build, Gemini free tier forbids real documents (VAM-003), no privacy policy or terms for testers, no restore rehearsal on the host |
 | Production / public | **No-go** | | All of the above plus monitoring, scheduled backups |
 
@@ -45,6 +45,8 @@ _Last updated: 2026-12-28 (session 3). Read this first when resuming._
 2. VAM-013: one-file encrypted backup and restore, rehearsed between two real Postgres databases.
 3. VAM-014: "Email feedback" in Settings (PR 10, merged).
 4. VAM-015: the external AI switch and number masking now cover search indexing, questions and chat history.
+5. VAM-016: people can delete their account and everything in it from Settings.
+6. Privacy policy and beta terms drafted, waiting on Ro's review.
 
 ## Pending owner decisions (only Ro can do these)
 
@@ -65,4 +67,4 @@ GEMINI_API_KEY=... npm run scenario:live --workspace server
 
 ## Next executable task
 
-VAM-016 (account deletion, which the drafted privacy policy depends on), then VAM-010 (grow the labeled corpus to 30 documents / 50 questions with a held-out set). Then hands-on BuroBrain comparison and blur calibration on real phone photos, both of which need a phone (VAM-011).
+Links to the privacy policy and terms at sign-up once Ro approves the draft, then VAM-010 (grow the labeled corpus to 30 documents / 50 questions with a held-out set). Then hands-on BuroBrain comparison and blur calibration on real phone photos, both of which need a phone (VAM-011).
