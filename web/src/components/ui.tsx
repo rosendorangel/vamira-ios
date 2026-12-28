@@ -96,14 +96,16 @@ export function DeadlineRow({ d, unreviewed, children }: { d: Deadline; unreview
   );
 }
 
-/** The Vamira mark ("Marked page"): an evergreen disc with a bookmark ribbon cut in.
- *  Below 48 px it uses the small-size cut (wider ribbon, deeper notch) so the fork stays visible. */
-const MARK_MAIN = 'M135.2 8.22A120 120 0 1 0 180.8 20.24L180.8 176L158 143.44L135.2 176Z';
-const MARK_SMALL = 'M126.8 8.01A120 120 0 1 0 189.2 24.78L189.2 180L158 125.96L126.8 180Z';
+/** "Page in the V": a V that is also a pocket, with a page standing in it.
+ *  At 48 px and below it uses the small-size cut (wider gap) so the page stays separate from the V. */
+const MARK_MAIN = { v: 'M4 66H62L128 184 194 66H252L160 240H96Z', page: 'M76 16H156L180 40V66L128 160 76 66Z' };
+const MARK_SMALL = { v: 'M4 64H58L128 190 198 64H252L162 244H94Z', page: 'M80 12H152L176 36V64L128 150 80 64Z' };
 export function BrandMark({ size = 26 }: { size?: number }) {
+  const mark = size <= 48 ? MARK_SMALL : MARK_MAIN;
   return (
     <svg className="brand-mark" width={size} height={size} viewBox="0 0 256 256" aria-hidden="true">
-      <path d={size <= 48 ? MARK_SMALL : MARK_MAIN} />
+      <path className="brand-mark__v" d={mark.v} />
+      <path className="brand-mark__page" d={mark.page} />
     </svg>
   );
 }
