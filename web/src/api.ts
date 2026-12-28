@@ -28,5 +28,7 @@ export interface Doc {
   reviewReasons: string[]; flags: { injection_suspected?: boolean; sensitive?: { ssn: number; card: number; bankAccount: number }; redacted_for_ai?: boolean };
   aiProvider: string | null; aiModel: string | null; lastError: string | null; createdAt: string; updatedAt: string; deletedAt: string | null; tags?: string[];
 }
-export interface Citation { id: string; documentId: string; title: string; page: number; snippet: string }
+export interface Citation { id: string; documentId: string; title: string; page: number; snippet: string; /** The exact line on that page, copied from the document. */ quote?: string | null }
+/** Carried with a citation link, so the document can point at the words and offer the way back. Never put in the address bar. */
+export interface SourceState { quote?: string | null; from?: 'assistant' | 'document' }
 export interface ChatAnswer { answer: string; citations: Citation[]; insufficientEvidence: boolean; provider: string; simulated: boolean }

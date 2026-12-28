@@ -22,6 +22,9 @@ export function dueLabel(d: string) {
   return `${fmtDate(d)}, in ${n <= 120 ? `${n} days` : `${Math.round(n / 30.44)} months`}`;
 }
 
+/** How Vamira knows a value, in words anyone can act on. */
+export const provLabel = (source: string) => (({ extracted: 'read', inferred: 'worked out', user: 'by you' }) as Record<string, string>)[source] ?? source;
+
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 export const DEADLINE_KINDS: [string, string][] = [['payment_due', 'Payment due'], ['renewal', 'Renewal'], ['expiration', 'Expires'], ['filing', 'Filing due'], ['appointment', 'Appointment'], ['other', 'Other']];
@@ -33,7 +36,9 @@ export const fieldLabel = (key: string) => { const s = key.replace(/_/g, ' '); r
 /** Review reasons in plain words. The date reason is left out: the date panel already asks that question. */
 export const reviewReasons = (reasons: string[]) => reasons.filter((r) => !r.startsWith('Confirm the date')).map((r) => {
   const m = /^Classification confidence (\d+)%/.exec(r);
-  return m ? `Vamira is only ${m[1]}% sure what this is. Check the type and category.` : r;
+  if (m) return `Vamira is only ${m[1]}% sure what this is. Check the type and category.`;
+  const hard = /^Low OCR confidence on page\(s\) (.+)$/.exec(r);
+  return hard ? `The words on page ${hard[1]} were hard to read. Check them against the original.` : r;
 });
 
 const ACTIONS: Record<string, string> = {
