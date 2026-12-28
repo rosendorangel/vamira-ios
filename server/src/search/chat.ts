@@ -1,6 +1,7 @@
 import type { AppContext } from '../context.js';
 import { hybridSearch } from './service.js';
-import { providerFor, recordUsage } from '../jobs/process.js';
+import { recordUsage } from '../jobs/process.js';
+import { providerFor } from '../ai/access.js';
 import { redact } from '../ai/safety.js';
 import { BLUR_THRESHOLD } from '../ingest/image.js';
 import { offlineProvider, AiRefusalError } from '../ai/providers.js';
@@ -35,9 +36,11 @@ export async function answerQuestion(ctx: AppContext, workspaceId: string, quest
   }
 
   let provider = await providerFor(ctx, workspaceId);
-  const forModel = provider.external && ctx.cfg.redactBeforeExternalAi ? sources.map((s) => ({ ...s, text: redact(s.text) })) : sources;
+  // The question, the earlier messages and document titles can hold the same numbers as the documents, so all are masked.
+  const mask = provider.external && ctx.cfg.redactBeforeExternalAi ? redact : (s: string) => s;
+  const forModel = sources.map((s) => ({ ...s, title: mask(s.title), text: mask(s.text) }));
   let out;
-  try { out = await provider.answer({ question, sources: forModel, history: opts.history ?? [] }); }
+  try { out = await provider.answer({ question: mask(question), sources: forModel, history: (opts.history ?? []).map((h) => ({ ...h, content: mask(h.content) })) }); }
   catch (e) { if (!(e instanceof AiRefusalError)) throw e; provider = offlineProvider; out = await provider.answer({ question, sources, history: [] }); }
   await recordUsage(ctx.db, { workspaceId, operation: 'chat', provider: provider.name, model: provider.model, ...out.usage });
 

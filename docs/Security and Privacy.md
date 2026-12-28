@@ -16,7 +16,7 @@ Vamira is designed toward common privacy and security expectations for personal 
 | Cross-site request forgery | `SameSite=Lax` httpOnly cookie plus a required custom header on all mutating requests | `auth.test.ts` |
 | Malicious upload | Type detected by magic bytes, not extension; size limits; files served with `nosniff`, `no-store` and a strict CSP | `e2e.test.ts` |
 | Brute-force login | Per email+IP lockout after 5 failures for 5 minutes; constant-time comparison | `auth.test.ts` |
-| Over-sharing with AI vendors | SSNs, Luhn-valid card numbers and account numbers are redacted before external AI; per-workspace switch keeps a workspace fully local; OCR is always local | `unit.test.ts` |
+| Over-sharing with AI vendors | SSNs, Luhn-valid card numbers and account numbers are redacted before external AI; per-workspace switch keeps a workspace fully local; OCR is always local. Both rules also cover search indexing, questions and chat history | `unit.test.ts`, `external-ai.test.ts` |
 | Accidental deletion | Delete moves to Trash; permanent deletion requires typing DELETE and is audit-logged; the assistant cannot delete | UI + API |
 
 ## Controls

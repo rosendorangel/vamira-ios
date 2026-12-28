@@ -6,6 +6,7 @@ import { HttpError, uuid, isoDate, isUuid } from '../lib/util.js';
 import { audit } from '../lib/audit.js';
 import { createWorkspace } from '../lib/workspaces.js';
 import { ingestDocument } from '../ingest/service.js';
+import { reindexLocally } from '../ai/access.js';
 import { enqueue } from '../jobs/queue.js';
 import { hybridSearch, groupByDocument } from '../search/service.js';
 import { answerQuestion } from '../search/chat.js';
@@ -50,7 +51,10 @@ export function workspaceRoutes() {
     const db = c.get('ctx').db;
     if (b.name) await db.query('UPDATE workspaces SET name=$2 WHERE id=$1', [wid, b.name]);
     if (b.namingTemplate) await db.query('UPDATE workspaces SET naming_template=$2 WHERE id=$1', [wid, b.namingTemplate]);
-    if (b.allowExternalAi !== undefined) await db.query('UPDATE workspaces SET allow_external_ai=$2 WHERE id=$1', [wid, b.allowExternalAi]);
+    if (b.allowExternalAi !== undefined) {
+      await db.query('UPDATE workspaces SET allow_external_ai=$2 WHERE id=$1', [wid, b.allowExternalAi]);
+      if (!b.allowExternalAi) await reindexLocally(c.get('ctx'), wid);
+    }
     await audit(db, { userId: u.id, workspaceId: wid, action: 'workspace.update', metadata: b, ip: clientIp(c) });
     return c.json({ ok: true });
   });

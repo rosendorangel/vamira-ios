@@ -69,3 +69,13 @@ Behaviour: blurry pages send the document to review with a plain reason; amount 
 **Verification.** 6 new tests (`backup.test.ts`): every table covered, row-for-row equality after restore under a different key, sign-in with two-step verification, nothing readable in the file, wrong passphrase, cut-short and altered files, no overwrite. Rehearsal on two real Postgres 17 databases with the demo library: 7 documents and 10 files restored, checksums of documents, files, pages, search chunks, deadlines and categories identical, sign-in and library worked on the copy. **Not tested:** `Back up Vamira.cmd` on Windows, and the command inside the built Docker image. Self-reviewed only.
 
 **Rollback.** Revert the PR. No schema change.
+
+## Session 3 (2026-12-28): external AI switch and masking cover search indexing (VAM-015)
+
+**Defect.** Classification and answers respected "Allow external AI" and masked SSNs, card and account numbers. The embedding calls that build the search index did neither, so with a Gemini key set, unmasked text went to Google, including from workspaces with the switch off. Questions, earlier chat messages and document titles were also unmasked. Ro's PC has no Gemini key, so nothing left it; sandbox live runs used synthetic documents only.
+
+**Fix.** `server/src/ai/access.ts` is now the one place that hands out an AI provider or embedder for a workspace. Turning the switch off rebuilds that workspace's index locally; turning it back on keeps those documents searchable. Three tests in `external-ai.test.ts` record everything that would leave the server; all three fail on the previous code.
+
+**Limit.** Masking is pattern based: US SSN format, valid card numbers, and numbers labelled "account" or "routing". Names, addresses and other identifiers are still sent when external AI is on. A document already being processed when the switch is turned off finishes with the old setting.
+
+**Live check.** Reference scenario with Gemini 3.5 Flash-Lite, three runs: 27/28, 28/28, 28/28. The one miss (D5) was an answer that did warn the amount came from a low-quality photo and may be misread, in words the check does not look for.

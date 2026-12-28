@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import type { Config } from '../config.js';
 
-export interface Embedder { model: string; embed(texts: string[]): Promise<number[][]> }
+export interface Embedder { model: string; /** True when text leaves this server. */ external: boolean; embed(texts: string[]): Promise<number[][]> }
 
 const DIM = 384;
 const tokens = (t: string) => t.toLowerCase().normalize('NFKD').match(/[a-z0-9]+/g) ?? [];
@@ -12,7 +12,7 @@ const tokens = (t: string) => t.toLowerCase().normalize('NFKD').match(/[a-z0-9]+
  * to gemini or openai for semantic embeddings.
  */
 export const localHashEmbedder: Embedder = {
-  model: `local-hash-${DIM}`,
+  model: `local-hash-${DIM}`, external: false,
   async embed(texts) {
     return texts.map((t) => {
       const v = new Float64Array(DIM);
@@ -33,7 +33,7 @@ export function makeEmbedder(cfg: Config): Embedder {
   if (cfg.embeddingsProvider === 'gemini' && cfg.geminiApiKey) {
     const model = process.env.GEMINI_EMBEDDING_MODEL ?? 'gemini-embedding-2';
     return {
-      model: `gemini:${model}`,
+      model: `gemini:${model}`, external: true,
       async embed(texts) {
         const out: number[][] = [];
         for (const text of texts) {
@@ -53,7 +53,7 @@ export function makeEmbedder(cfg: Config): Embedder {
   if (cfg.embeddingsProvider === 'openai' && cfg.openaiApiKey) {
     const model = process.env.OPENAI_EMBEDDING_MODEL ?? 'text-embedding-3-small';
     return {
-      model: `openai:${model}`,
+      model: `openai:${model}`, external: !/localhost|127\.0\.0\.1|host\.docker\.internal/.test(cfg.openaiBaseUrl),
       async embed(texts) {
         const res = await fetch(`${cfg.openaiBaseUrl}/embeddings`, {
           method: 'POST',
