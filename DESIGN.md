@@ -1,31 +1,35 @@
-# Vamira design: "Sorting room"
+# Vamira design
 
-*Author: Rosendo Rangel · Chosen 2026-12-12 · Applies to the website (`site/`) and the app (`web/`)*
+*Author: Rosendo Rangel · Logo and website: "Opened mail", chosen 2026-12-28 · App: "achromatic ledger", 2026-12-12*
 
 ## The world
 
-A letter arrives, gets read, is sorted into the right slot and is stamped with the date that matters. Vamira's pages are built from that moment. One shape runs the system: the **postmark circle**, which carries a document's deadline. Two colours stand for the two sides of the product: **mint for personal**, **pink for business**. Evergreen, the colour of the original Vamira mark, is kept as the one strong hue.
+An envelope is opened, the letter inside is read, and the envelope becomes its record. One form runs the brand: **a pocket cut in a V with a page standing in it**. It is the logo, the hero, the month row and the small V arrows. Pages have one cut corner (top right). The insides of envelopes carry a printed **security tint**: small Vs for personal papers, waves for business.
 
 ## Shared tokens
 
 | Role | Value | Where |
 |---|---|---|
-| Typeface | Bricolage Grotesque (variable, self-hosted) | Everything. Site: `site/fonts/`. App: `@fontsource-variable/bricolage-grotesque` |
-| Ground | `#f5f7f4` site, `#f2f5f2` app | Page background, a sage step off white |
-| Ink | `#0b0d0c` / `#0f1211` | Text, the app's primary buttons |
-| Muted | `#545b56` / `#555c57` | Secondary text, never lighter than 4.5:1 |
-| Evergreen | `#1f5f4f` | Site: the action and the big fields. App: data only (confidence, deadline stamps, citations) |
-| Mint | `#c3edce` | Personal workspace, the hero postmark, the footer |
-| Pink | `#f8c7c9` | Business workspace |
-| Mark | "Marked page" (F1): evergreen disc with a bookmark ribbon cut in; mint on dark; small cut below 48 px. Source set: project files `vamira-logo/F1 production/` | `web/public/icon.svg`, `site/icon.svg`, `BrandMark` in `web/src/components/ui.tsx` |
+| Mark | "Page in the V": evergreen V `#1f5f4f`, leaf page `#62c08c`; on dark, white V and mint page. Small cut (wider gap) at 48 px and below. Source set: project files `vamira-logo/Page in the V/` | `BrandMark` in `web/src/components/ui.tsx`, `web/public/`, `site/`, `ios-app/` |
+| Typeface | Familjen Grotesk (site and wordmark, self-hosted in `site/fonts/`). Bricolage Grotesque (app, `@fontsource-variable/bricolage-grotesque`) | |
+| Ground | White on the site, `#f2f5f2` in the app | Page background |
+| Ink | `#0f1211` | Text, the app's primary buttons |
+| Muted | `#4f5852` site, `#555c57` app | Secondary text, never lighter than 4.5:1 |
+| Deep green | `#123f35` | Site: hero and trust fields |
+| Evergreen | `#1f5f4f` | The mark; selected states on the site; data in the app |
+| Mint | `#c3edce` | Personal |
+| Pink, wine | `#f8c7c9`, `#7d2430` | Business |
 
 ## Website (Persuade)
 
-- Hero: a postmark circle 118vh across, cropped by the right edge, with the deadline set around its ring. The live sorter sits inside it: pick a sample letter and watch it read, named, filed and stamped.
-- The circle returns as the round buttons, the stage behind the screenshot in "It shows its work", the rounded ends of the how-it-works bar and the tiles.
-- Type: five steps (display, heading, statement, body, small). Headlines two lines at most.
-- No eyebrows, no gradients, no shadows at rest (only the product fragments marked `data-ui`), no monospace, no index numbers.
-- Motion: one signature move (the index with preview of real app screens), staggered entrances, the slowly turning postmark ring, press feedback on every control. All of it calms down under reduced motion.
+- Hero: the logo at full scale. A letter rises out of an envelope; its key values are highlighted; the envelope front carries the name, folder and date. Choosing another letter drops this one back in and brings the next out. Business letters turn the envelope pink.
+- Colour owns whole regions: deep green, pink, white, mint. No region uses a gradient.
+- Type: one family, 650 weight for headings. Headlines three lines at most. No eyebrows, no monospace, no section numbers.
+- Buttons are 6 px rectangles. Paper has the cut corner; buttons do not.
+- Shadows only where paper or a screen sits above a field.
+- Motion: the letter is the one authored moment. Highlights sweep when a value is chosen. Everything is still under reduced motion.
+- App screens are real, taken from the seeded demo account with Gemini reading the documents.
+- `site/sw.js` must stay. The old travel site left a service worker in visitors' browsers that keeps showing its saved page; this file removes it.
 
 ## App (Operate, "achromatic ledger")
 
@@ -40,5 +44,5 @@ A letter arrives, gets read, is sorted into the right slot and is stamped with t
 
 ## Checks
 
-- `design-taste-frontend` inspector: 0 FAIL at 1440, 768 and 390 px for `site/index.html`.
-- `impeccable detect`: no findings beyond large-type contrast on the inactive rows of the site's app index (3.6:1, passes for large text).
+- Look at 1440, 820, 390 and 320 px. No sideways scroll at any of them.
+- Run `impeccable detect` on `site/` after changes.
