@@ -1,4 +1,4 @@
-// vamira.app: opening letters, the value tabs, sample questions, app screens and the early-access email.
+// vamira.app: opening letters, the value tabs, sample questions, the recording, arrivals and the early-access email.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const byId = (id) => document.getElementById(id);
 
@@ -66,12 +66,27 @@ choices([...document.querySelectorAll('.how-known [role=tab]')], 'aria-selected'
   choices([...document.querySelectorAll('[data-q]')], 'aria-checked', (b) => { out.innerHTML = ANSWERS[b.dataset.q]; });
 })();
 
-// ---- App screens ----
-choices([...document.querySelectorAll('.look__tabs [role=tab]')], 'aria-selected', (b) => {
-  const img = byId('screen-img');
-  img.src = b.dataset.src; img.alt = b.dataset.alt;
-  byId('screen').setAttribute('aria-labelledby', b.id);
-});
+// ---- The recording: plays only while on screen, and can be paused ----
+(() => {
+  const clip = byId('clip'), btn = byId('clip-toggle');
+  let wanted = !reduce;
+  const label = () => { btn.textContent = clip.paused ? 'Play' : 'Pause'; };
+  clip.addEventListener('play', label); clip.addEventListener('pause', label);
+  btn.addEventListener('click', () => { wanted = clip.paused; if (wanted) clip.play().catch(label); else clip.pause(); });
+  new IntersectionObserver(([x]) => { if (x.isIntersecting && wanted) clip.play().catch(label); else clip.pause(); }, { threshold: .25 }).observe(clip);
+})();
+
+// ---- Arrivals: each part of a section once, in reading order. Nothing is hidden without this script ----
+if (!reduce && 'IntersectionObserver' in window) {
+  const parts = document.querySelectorAll('h2, .how-known, .sheet, .slip, .ask__qs, .ask__out, .hand__pocket, .year__head li, .pocket, .shot, .trust__head p, .trust dl > div, .faq__list > div, .mail');
+  const io = new IntersectionObserver((seen) => {
+    seen.filter((x) => x.isIntersecting).forEach((x, i) => {
+      x.target.style.setProperty('--wait', `${Math.min(i, 6) * 70}ms`);
+      x.target.classList.add('is-here'); io.unobserve(x.target);
+    });
+  }, { rootMargin: '0px 0px -8% 0px' });
+  parts.forEach((el) => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add('arrive'); io.observe(el); } });
+}
 
 // ---- Early access: address the envelope, then open an email ----
 (() => {
