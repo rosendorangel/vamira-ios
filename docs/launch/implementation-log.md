@@ -79,3 +79,11 @@ Behaviour: blurry pages send the document to review with a plain reason; amount 
 **Limit.** Masking is pattern based: US SSN format, valid card numbers, and numbers labelled "account" or "routing". Names, addresses and other identifiers are still sent when external AI is on. A document already being processed when the switch is turned off finishes with the old setting.
 
 **Live check.** Reference scenario with Gemini 3.5 Flash-Lite, three runs: 27/28, 28/28, 28/28. The one miss (D5) was an answer that did warn the amount came from a low-quality photo and may be misread, in words the check does not look for.
+
+## Session 3 (2026-12-28): account deletion (VAM-016)
+
+Settings has "Delete my account". It needs the password and the typed word DELETE, and wrong guesses share the sign-in limit. It removes the account, its sign-ins and calendar links, every workspace only that person belongs to, and all documents, files and activity in them. A workspace with another owner stays, with the deleted person's id and IP address removed. If other members would be left without an owner, it refuses. One anonymous `account.delete` entry is kept.
+
+Also fixed: a document deleted while it was still being read left an encrypted PDF on disk. Processing now removes it.
+
+**Limits.** Older backup files still contain the account. If the server stops between the database delete and the file delete, encrypted files can be left behind with nothing pointing to them. Four tests in `delete-account.test.ts`. No schema change.

@@ -49,6 +49,21 @@ export class AuthService {
     return this.createSession(rows[0].id, rows[0].mfa_enabled, ip, userAgent);
   }
 
+  /** Re-checks the password before something that can't be undone. Shares the sign-in limit on wrong guesses. */
+  async confirmPassword(userId: string, password: string, ip: string) {
+    const { rows } = await this.db.query<{ email: string; password_hash: string }>('SELECT email, password_hash FROM users WHERE id=$1', [userId]);
+    if (!rows[0]) throw new HttpError(401, 'Sign in first');
+    const k = this.throttleKey(rows[0].email, ip);
+    const f = this.failures.get(k);
+    if (f && f.until > Date.now()) throw new HttpError(429, 'Too many attempts. Try again in a few minutes.');
+    if (!(await verifyPassword(password, rows[0].password_hash))) {
+      const count = (f?.count ?? 0) + 1;
+      this.failures.set(k, { count, until: count >= 5 ? Date.now() + 5 * 60_000 : 0 });
+      throw new HttpError(403, 'That password is incorrect');
+    }
+    this.failures.delete(k);
+  }
+
   async createSession(userId: string, mfaPending: boolean, ip: string, userAgent: string) {
     const token = crypto.randomBytes(32).toString('base64url');
     await this.db.query(

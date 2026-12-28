@@ -6,6 +6,7 @@ import { clientIp, user } from './helpers.js';
 import { HttpError } from '../lib/util.js';
 import { audit } from '../lib/audit.js';
 import { SESSION_TTL_MS } from '../auth/service.js';
+import { deleteAccount } from '../auth/deleteAccount.js';
 
 export const SESSION_COOKIE = 'vamira_session';
 
@@ -72,6 +73,16 @@ export function authRoutes() {
     const u = user(c);
     const rows = await c.get('ctx').auth.listSessions(u.id);
     return c.json({ sessions: rows.map((s: any) => ({ ...s, id: undefined, current: s.id === u.sessionId })) });
+  });
+  r.delete('/account', async (c) => {
+    const u = user(c);
+    const b = z.object({ password: z.string(), confirm: z.literal('DELETE') }).safeParse(await c.req.json().catch(() => ({})));
+    if (!b.success) throw new HttpError(400, 'Deleting an account requires your password and {"confirm":"DELETE"}');
+    const ctx = c.get('ctx');
+    await ctx.auth.confirmPassword(u.id, b.data.password, clientIp(c));
+    await deleteAccount(ctx, u.id);
+    deleteCookie(c, SESSION_COOKIE, { path: '/' });
+    return c.json({ ok: true });
   });
   return r;
 }
