@@ -1,5 +1,6 @@
 import type { AppContext } from '../context.js';
-import { toVectorLiteral } from '../ai/embeddings.js';
+import { localHashEmbedder, toVectorLiteral } from '../ai/embeddings.js';
+import { embedderFor } from '../ai/access.js';
 import { queryTerms } from '../ai/offline.js';
 
 export interface SearchFilters { categoryId?: string; docType?: string; from?: string; to?: string; documentId?: string; status?: string }
@@ -29,9 +30,11 @@ export async function hybridSearch(ctx: AppContext, workspaceId: string, query: 
     ? (await ctx.db.query<any>(`SELECT ${cols}, ts_rank(c.tsv, to_tsquery('english', $${params.length + 1})) AS r ${base} AND c.tsv @@ to_tsquery('english', $${params.length + 1}) ORDER BY r DESC LIMIT 40`,
       [...params, tsq.replace(/[^a-z0-9| ]/g, '')])).rows
     : [];
-  const [qv] = await ctx.embedder.embed([query]);
-  const vec = (await ctx.db.query<any>(`SELECT ${cols}, 1 - (c.embedding <=> $${params.length + 1}::vector) AS r ${base} AND c.embedding_model = $${params.length + 2} ORDER BY c.embedding <=> $${params.length + 1}::vector LIMIT 40`,
-    [...params, toVectorLiteral(qv), ctx.embedder.model])).rows;
+  // Documents filed while external AI was off keep local vectors, so those are searched as well.
+  const active = await embedderFor(ctx, workspaceId);
+  const vectorHits = async (e: typeof active) => (await ctx.db.query<any>(`SELECT ${cols}, 1 - (c.embedding <=> $${params.length + 1}::vector) AS r ${base} AND c.embedding_model = $${params.length + 2} ORDER BY c.embedding <=> $${params.length + 1}::vector LIMIT 40`,
+    [...params, toVectorLiteral((await e.embed([query]))[0]), e.model])).rows;
+  const vec = [await vectorHits(active), ...(active.external ? [await vectorHits(localHashEmbedder)] : [])];
 
   const fused = new Map<string, Hit>();
   const K = 60;
@@ -43,7 +46,7 @@ export async function hybridSearch(ctx: AppContext, workspaceId: string, query: 
     else fused.set(r.id, { chunkId: r.id, documentId: r.document_id, page: r.page_no || 1, text: r.text, score: s, title: r.title, filename: r.filename, docDate: r.doc_date ? new Date(r.doc_date).toISOString().slice(0, 10) : null, category: r.category });
   });
   addList(fts, 1.0);
-  addList(vec, 1.0, 0.05);
+  for (const v of vec) addList(v, 1.0, 0.05);
   return [...fused.values()].sort((a, b) => b.score - a.score).slice(0, limit);
 }
 

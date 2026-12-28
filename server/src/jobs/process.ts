@@ -9,8 +9,9 @@ import { imagesToPdf } from '../ingest/pdf.js';
 import { ocrScannedPdfPages, MAX_OCR_PAGES } from '../ingest/pdfocr.js';
 import { detectInjection, detectSensitive, redact } from '../ai/safety.js';
 import { validateClassification } from '../ai/validate.js';
-import { offlineProvider, estimateCost, AiRefusalError, type AiProvider } from '../ai/providers.js';
+import { offlineProvider, estimateCost, AiRefusalError } from '../ai/providers.js';
 import { toVectorLiteral } from '../ai/embeddings.js';
+import { embedderFor, providerFor } from '../ai/access.js';
 import { buildFilename } from '../lib/naming.js';
 import { chunkPages } from '../search/chunk.js';
 
@@ -20,13 +21,6 @@ const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'j
 export async function recordUsage(db: Db, e: { workspaceId: string; documentId?: string | null; operation: string; provider: string; model: string; inputTokens: number; outputTokens: number; latencyMs: number }) {
   await db.query('INSERT INTO ai_usage (id,workspace_id,document_id,operation,provider,model,input_tokens,output_tokens,cost_usd,latency_ms) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
     [uuid(), e.workspaceId, e.documentId ?? null, e.operation, e.provider, e.model, e.inputTokens, e.outputTokens, estimateCost(e.model, e), e.latencyMs]);
-}
-
-/** Choose the provider for a workspace: workspaces that disallow external AI always use the local engine. */
-export async function providerFor(ctx: AppContext, workspaceId: string): Promise<AiProvider> {
-  if (!ctx.ai.external) return ctx.ai;
-  const { rows } = await ctx.db.query<{ allow_external_ai: boolean }>('SELECT allow_external_ai FROM workspaces WHERE id=$1', [workspaceId]);
-  return rows[0]?.allow_external_ai ? ctx.ai : offlineProvider;
 }
 
 /**
@@ -133,9 +127,10 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   const header = `${eff.docType}. ${eff.issuer ?? ''}. ${eff.title}. ${c.summary}${userFieldRows.length ? ` Corrected by the user: ${userFieldRows.map((f) => `${f.key.replace(/_/g, ' ')} ${f.value}`).join('; ')}.` : ''}`;
 
   // 5) Chunk + embed for hybrid search.
+  const embedder = await embedderFor(ctx, doc.workspace_id);
   const chunks = chunkPages(pages);
-  const vectors = chunks.length ? await ctx.embedder.embed(chunks.map((ch) => `${eff.title}\n${ch.text}`)) : [];
-  const headerVec = (await ctx.embedder.embed([header]))[0];
+  const vectors = chunks.length ? await embedder.embed(chunks.map((ch) => `${eff.title}\n${ch.text}`)) : [];
+  const headerVec = (await embedder.embed([header]))[0];
 
   const ext = EXT[doc.mime_type] ?? 'bin';
   const filename = userEdits.has('filename') ? doc.filename : buildFilename(doc.naming_template, { date: eff.docDate, issuer: eff.issuer, type: eff.docType, description: eff.title }, ext);
@@ -159,9 +154,9 @@ export async function processDocument(ctx: AppContext, documentId: string) {
         [uuid(), documentId, doc.workspace_id, d.kind, d.date, d.description.slice(0, 300), d.page, d.source, uncertainty ? 'unconfirmed' : priorStatus.get(key) ?? 'open', uncertainty]);
     }
     await t.query('INSERT INTO chunks (id,document_id,workspace_id,page_no,chunk_index,text,embedding,embedding_model) VALUES ($1,$2,$3,0,-1,$4,$5,$6)',
-      [uuid(), documentId, doc.workspace_id, header, toVectorLiteral(headerVec), ctx.embedder.model]);
+      [uuid(), documentId, doc.workspace_id, header, toVectorLiteral(headerVec), embedder.model]);
     for (const [i, ch] of chunks.entries()) await t.query('INSERT INTO chunks (id,document_id,workspace_id,page_no,chunk_index,text,embedding,embedding_model) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-      [uuid(), documentId, doc.workspace_id, ch.page, i, ch.text, toVectorLiteral(vectors[i]), ctx.embedder.model]);
+      [uuid(), documentId, doc.workspace_id, ch.page, i, ch.text, toVectorLiteral(vectors[i]), embedder.model]);
     if (derivative) await t.query(`INSERT INTO document_files (id,document_id,kind,storage_key,mime_type,size_bytes,sha256) VALUES ($1,$2,'derivative_pdf',$3,'application/pdf',$4,$5)`,
       [uuid(), documentId, derivative.key, derivative.data.length, sha256(derivative.data)]);
     await t.query(
@@ -182,10 +177,11 @@ export async function refreshHeaderChunk(ctx: AppContext, documentId: string) {
   if (!d) return;
   const userFields = (await ctx.db.query<{ key: string; value: string }>(`SELECT key, value FROM document_fields WHERE document_id=$1 AND source='user' ORDER BY key`, [documentId])).rows;
   const header = `${d.doc_type ?? ''}. ${d.issuer ?? ''}. ${d.title ?? ''}. ${d.summary ?? ''}${userFields.length ? ` Corrected by the user: ${userFields.map((f) => `${f.key.replace(/_/g, ' ')} ${f.value}`).join('; ')}.` : ''}`;
-  const vec = (await ctx.embedder.embed([header]))[0];
+  const embedder = await embedderFor(ctx, d.workspace_id);
+  const vec = (await embedder.embed([header]))[0];
   await ctx.db.tx(async (t) => {
     await t.query('DELETE FROM chunks WHERE document_id=$1 AND chunk_index=-1', [documentId]);
     await t.query('INSERT INTO chunks (id,document_id,workspace_id,page_no,chunk_index,text,embedding,embedding_model) VALUES ($1,$2,$3,0,-1,$4,$5,$6)',
-      [uuid(), documentId, d.workspace_id, header, toVectorLiteral(vec), ctx.embedder.model]);
+      [uuid(), documentId, d.workspace_id, header, toVectorLiteral(vec), embedder.model]);
   });
 }
