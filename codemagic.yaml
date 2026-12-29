@@ -1,5 +1,5 @@
 # Vamira iOS app (Capacitor shell) -> TestFlight. Start a build manually in Codemagic.
-# Uses the existing App Store Connect integration "VamiraASC" and bundle id com.vamira.app.
+# Uses the App Store Connect integration "VamiraASC" and bundle id com.vamira.app.
 workflows:
   ios-vamira:
     name: Vamira iOS (TestFlight)
@@ -45,8 +45,9 @@ workflows:
       - name: Build signed IPA
         script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
     artifacts:
-      # Artifact paths start at the repo root, not at working_directory. Publishing uploads what is found here.
-      - ios-app/build/ios/ipa/*.ipa
+      # Absolute on purpose: a path from the repo root is not found when working_directory is set, and
+      # Codemagic then skips the TestFlight upload while still reporting the build as finished.
+      - /Users/builder/clone/ios-app/build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
