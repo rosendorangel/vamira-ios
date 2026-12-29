@@ -1,12 +1,49 @@
 import { extractText, getDocumentProxy } from 'unpdf';
 import mammoth from 'mammoth';
 import ExcelJS from 'exceljs';
-import type { Kind } from './filetype.js';
+import { hasUtf16Mark, type Kind } from './filetype.js';
+import { UnreadableError } from '../lib/util.js';
 
 export interface PageText { page: number; text: string; engine: string; confidence: number | null; sharpness?: number | null }
 
+/** Word and Excel files are ZIP archives. Unpacked, a few MB can become many GB and take the server down. */
+const MAX_UNPACKED = 150 * 1024 * 1024;
+
+/** The unpacked size an archive declares, read from its directory without unpacking anything. */
+export function unpackedSize(buf: Buffer): number {
+  let end = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) if (buf.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+  if (end < 0) throw new Error('not an archive');
+  let at = buf.readUInt32LE(end + 16), total = 0;
+  for (let n = buf.readUInt16LE(end + 10); n > 0; n--) {
+    if (at + 46 > buf.length || buf.readUInt32LE(at) !== 0x02014b50) throw new Error('damaged archive');
+    total += buf.readUInt32LE(at + 24); // 0xffffffff when the real size is 4 GB or more, which is over the limit too
+    at += 46 + buf.readUInt16LE(at + 28) + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
+  }
+  return total;
+}
+
+function decodeText(buf: Buffer) {
+  if (hasUtf16Mark(buf)) return new TextDecoder(buf[0] === 0xff ? 'utf-16le' : 'utf-16be').decode(buf);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); }
+}
+
 /** Text-layer extraction for born-digital formats (no OCR needed). */
 export async function extractBornDigital(kind: Kind, buf: Buffer): Promise<PageText[]> {
+  if (kind === 'docx' || kind === 'xlsx') {
+    let size: number;
+    try { size = unpackedSize(buf); } catch { throw new UnreadableError(DAMAGED); }
+    if (size > MAX_UNPACKED) throw new UnreadableError('This file unpacks to far more than Vamira can read. Save a smaller copy, or save it as a PDF.');
+  }
+  try { return await extract(kind, buf); }
+  catch (e: any) {
+    if (e?.name === 'PasswordException') throw new UnreadableError('This PDF is locked with a password. Save a copy without the password and add that.');
+    throw new UnreadableError(DAMAGED, { cause: e });
+  }
+}
+const DAMAGED = 'The file looks damaged. Try saving or scanning it again.';
+
+async function extract(kind: Kind, buf: Buffer): Promise<PageText[]> {
   switch (kind) {
     case 'pdf': {
       const pdf = await getDocumentProxy(new Uint8Array(buf));
@@ -33,7 +70,7 @@ export async function extractBornDigital(kind: Kind, buf: Buffer): Promise<PageT
       return pages;
     }
     case 'txt':
-      return [{ page: 1, text: buf.toString('utf8').trim(), engine: 'text', confidence: null }];
+      return [{ page: 1, text: decodeText(buf).trim(), engine: 'text', confidence: null }];
     default:
       return [];
   }

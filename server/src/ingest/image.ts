@@ -36,7 +36,7 @@ export const BLUR_THRESHOLD = 110;
  * Calibrated on synthetic renders (docs/launch/implementation-log.md); recalibrate on real phone photos.
  */
 export async function sharpness(img: ReturnType<typeof sharp>): Promise<number> {
-  const { data, info } = await img.clone().grayscale().resize({ width: 1200 }).raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await img.clone().grayscale().resize({ width: 1200, height: 9600, fit: 'inside' }).raw().toBuffer({ resolveWithObject: true });
   const w = info.width, h = info.height, ch = info.channels;
   const hist = new Uint32Array(1021);
   let n = 0;

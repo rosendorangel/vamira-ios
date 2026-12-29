@@ -29,7 +29,7 @@ export async function hybridSearch(ctx: AppContext, workspaceId: string, query: 
   const tsq = terms.length ? terms.join(' | ') : null;
   const fts = tsq
     ? (await ctx.db.query<any>(`SELECT ${cols}, ts_rank(c.tsv, to_tsquery('english', $${params.length + 1})) AS r ${base} AND c.tsv @@ to_tsquery('english', $${params.length + 1}) ORDER BY r DESC LIMIT 40`,
-      [...params, tsq.replace(/[^a-z0-9| ]/g, '')])).rows
+      [...params, tsq.replace(/[^\p{L}\p{N}| ]/gu, '')])).rows
     : [];
   // Documents filed while external AI was off keep local vectors, so those are searched as well.
   const active = await embedderFor(ctx, workspaceId);

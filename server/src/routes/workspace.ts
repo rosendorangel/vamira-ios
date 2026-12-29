@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from './helpers.js';
 import { ws, docIn, clientIp, user } from './helpers.js';
-import { HttpError, uuid, isoDate, isUuid } from '../lib/util.js';
+import { HttpError, uuid, isoDate, isUuid, isDay } from '../lib/util.js';
 import { audit } from '../lib/audit.js';
 import { createWorkspace } from '../lib/workspaces.js';
 import { ingestDocument } from '../ingest/service.js';
@@ -26,8 +26,6 @@ const docOut = (d: any) => ({
 const DOC_SELECT = `SELECT d.*, cat.name AS category_name, cat.slug AS category_slug,
   (SELECT coalesce(json_agg(tag ORDER BY tag), '[]') FROM document_tags t WHERE t.document_id=d.id) AS tags
   FROM documents d LEFT JOIN categories cat ON cat.id=d.category_id`;
-
-const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
 
 export function workspaceRoutes() {
   const r = new Hono<Env>();
@@ -94,11 +92,16 @@ export function workspaceRoutes() {
   });
   r.post('/:wid/categories', async (c) => {
     const { wid } = await ws(c, 'editor');
-    const b = z.object({ name: z.string().min(1).max(60), parentId: z.string().nullable().optional() }).parse(await c.req.json());
-    const slug = b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'custom';
+    const b = z.object({ name: z.string().trim().min(1).max(60), parentId: z.string().nullable().optional() }).parse(await c.req.json());
+    const db = c.get('ctx').db;
     const id = uuid();
-    if (b.parentId && !isUuid(b.parentId)) throw new HttpError(400, 'Invalid parent');
-    await c.get('ctx').db.query('INSERT INTO categories (id,workspace_id,parent_id,slug,name) VALUES ($1,$2,$3,$4,$5)', [id, wid, b.parentId ?? null, slug, b.name]);
+    const taken = (await db.query<{ slug: string; name: string }>('SELECT slug, name FROM categories WHERE workspace_id=$1', [wid])).rows;
+    if (taken.some((x) => x.name.toLowerCase() === b.name.toLowerCase())) throw new HttpError(409, `You already have a folder called ${b.name}`);
+    // Different names can shorten to the same slug, and a name in another alphabet shortens to nothing.
+    const base = b.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'custom';
+    const slug = taken.some((x) => x.slug === base) ? `${base}-${id.slice(0, 6)}` : base;
+    if (b.parentId && !(isUuid(b.parentId) && (await db.query('SELECT 1 FROM categories WHERE id=$1 AND workspace_id=$2', [b.parentId, wid])).rows[0])) throw new HttpError(400, 'Invalid parent');
+    await db.query('INSERT INTO categories (id,workspace_id,parent_id,slug,name) VALUES ($1,$2,$3,$4,$5)', [id, wid, b.parentId ?? null, slug, b.name]);
     return c.json({ id, slug });
   });
 
@@ -114,10 +117,11 @@ export function workspaceRoutes() {
     else if (q.category && isUuid(q.category)) add('d.category_id = ?', q.category);
     if (q.tag) add('EXISTS (SELECT 1 FROM document_tags t WHERE t.document_id=d.id AND t.tag = ?)', q.tag);
     const sort = ({ date: 'd.doc_date', created: 'd.created_at', title: 'd.title', name: 'd.filename' } as Record<string, string>)[q.sort ?? 'created'] ?? 'd.created_at';
+    const limit = Math.min(2000, Math.max(1, Number.parseInt(q.limit ?? '', 10) || 200));
     const order = q.order === 'asc' ? 'ASC' : 'DESC';
-    const rows = (await c.get('ctx').db.query(`${DOC_SELECT} WHERE ${where.join(' AND ')} ORDER BY ${sort} ${order} NULLS LAST, d.created_at DESC LIMIT 200`, params)).rows;
-    // The list stops at 200, so the count is asked for separately and never read off the list.
-    const total = rows.length < 200 ? rows.length : (await c.get('ctx').db.query<any>(`SELECT count(*)::int AS n FROM documents d WHERE ${where.join(' AND ')}`, params)).rows[0].n;
+    const rows = (await c.get('ctx').db.query(`${DOC_SELECT} WHERE ${where.join(' AND ')} ORDER BY ${sort} ${order} NULLS LAST, d.created_at DESC LIMIT ${limit}`, params)).rows;
+    // The list stops at the limit, so the count is asked for separately and never read off the list.
+    const total = rows.length < limit ? rows.length : (await c.get('ctx').db.query<any>(`SELECT count(*)::int AS n FROM documents d WHERE ${where.join(' AND ')}`, params)).rows[0].n;
     return c.json({ documents: rows.map(docOut), total });
   });
 
@@ -128,9 +132,9 @@ export function workspaceRoutes() {
     const list = (Array.isArray(raw) ? raw : raw ? [raw] : []).filter((f): f is File => typeof f === 'object' && 'arrayBuffer' in f);
     const files = await Promise.all(list.map(async (f) => ({ name: f.name || 'upload', data: Buffer.from(await f.arrayBuffer()) })));
     const ctx = c.get('ctx');
-    const results = await ingestDocument(ctx, wid, u.id, files, body['combine'] === 'true');
+    const { results, rejected } = await ingestDocument(ctx, wid, u.id, files, body['combine'] === 'true');
     for (const res of results) await audit(ctx.db, { userId: u.id, workspaceId: wid, action: res.duplicate ? 'document.duplicate_upload' : 'document.upload', targetType: 'document', targetId: res.id, ip: clientIp(c) });
-    return c.json({ documents: results }, 202);
+    return c.json({ documents: results, rejected }, 202);
   });
 
   r.get('/:wid/documents/:id', async (c) => {
@@ -197,7 +201,8 @@ export function workspaceRoutes() {
       category = (await db.query<any>('SELECT id, slug FROM categories WHERE id=$1 AND workspace_id=$2', [b.categoryId, wid])).rows[0];
       if (!category) throw new HttpError(400, 'Category does not belong to this workspace');
     }
-    if (b.docDate && !/^\d{4}-\d{2}-\d{2}$/.test(b.docDate)) throw new HttpError(400, 'Date must be YYYY-MM-DD');
+    if (b.docDate && !isDay(b.docDate)) throw new HttpError(400, 'That date does not exist. Use YYYY-MM-DD.');
+    if (b.title !== undefined && !b.title.trim()) throw new HttpError(400, 'Give the document a title');
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     const set: string[] = []; const params: unknown[] = [id];
     const upd = (col: string, key: string, val: unknown, prev: unknown) => { if (val !== undefined && val !== prev) { params.push(val); set.push(`${col}=$${params.length}`); changes[key] = { from: prev, to: val }; } };
@@ -291,6 +296,9 @@ export function workspaceRoutes() {
     const { u, wid } = await ws(c, 'editor');
     const id = c.req.param('id');
     const d = await docIn(c, wid, id, true);
+    // The same file may have been added again since. Two live copies are never kept.
+    const copy = d.deleted_at && (await c.get('ctx').db.query('SELECT 1 FROM documents WHERE workspace_id=$1 AND sha256=$2 AND deleted_at IS NULL', [wid, d.sha256])).rows[0];
+    if (copy) throw new HttpError(409, 'You already have this file in Documents, so there is nothing to restore.');
     await c.get('ctx').db.query('UPDATE documents SET deleted_at=NULL WHERE id=$1', [id]);
     // Moved to Trash while it was being read: that reading was thrown away, so start it again.
     if (d.status === 'processing') await enqueue(c.get('ctx').db, { workspaceId: wid, documentId: id, type: 'process_document' });
@@ -327,7 +335,7 @@ export function workspaceRoutes() {
     return c.json({ deadlines: rows.map((d: any) => ({ id: d.id, documentId: d.document_id, title: d.title, kind: d.kind, dueDate: isoDate(d.due_date), description: d.description, source: d.source, status: d.status, page: d.page_no, uncertainty: d.uncertainty ?? null })) });
   });
   const DeadlineKind = z.enum(['renewal', 'expiration', 'payment_due', 'filing', 'appointment', 'other']);
-  const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD').refine((v) => !isNaN(Date.parse(v)), 'Invalid date');
+  const IsoDate = z.string().refine(isDay, 'That date does not exist. Use YYYY-MM-DD.');
   /**
    * Confirm, correct, complete or dismiss a deadline. Changing the date, kind or description makes it the user's
    * (source=user), clears the uncertainty note, and keeps it through reprocessing.

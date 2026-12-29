@@ -95,3 +95,9 @@ Pictures and recordings: `captures/folders/`.
 Chromium only. Touch at 390 px: slide both ways, slide back to cancel, flick, tap, keyboard. Mouse drag at 320, 768 (dark) and 1440 px (reduced motion). Pages waiting, moved, failed, retried, and a switch during a slow upload. No sideways scroll, no console errors. All passed.
 
 **Not run:** a real iPhone, Safari and Firefox.
+
+## 2026-12-29: stress test
+
+Chromium only. 5,001 documents, 60 fast swipes, 200-character names at 320, 390, 768 and 1440 px, refused files, expired sign-in with pages waiting, a different person signing in, and a lost connection. All passed after the fixes, with no page errors.
+
+**Not run:** a real iPhone, Safari and Firefox.

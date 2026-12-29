@@ -15,6 +15,7 @@ const VIEWS: { value: View; label: string; icon: keyof typeof I }[] = [
   { value: 'list', label: 'List', icon: 'list' }, { value: 'grid', label: 'Grid', icon: 'grid' }, { value: 'folders', label: 'Folders', icon: 'folder' },
   { value: 'timeline', label: 'Timeline', icon: 'clock' }, { value: 'entities', label: 'Senders', icon: 'mail' },
 ];
+const PAGE = 200, MOST = 2000;
 const savedView = () => { const v = localStorage.getItem('vamira.view'); return VIEWS.some((x) => x.value === v) ? (v as View) : 'list'; };
 
 /** From this width the library has three parts: folders, files, and the original page. */
@@ -32,7 +33,11 @@ export default function Documents() {
   const sort = params.get('sort') ?? 'created';
   const trash = params.get('trash') === '1';
 
-  const qs = new URLSearchParams({ ...(status && { status }), ...(category && { category }), sort, ...(sort === 'title' || sort === 'name' ? { order: 'asc' } : {}), ...(trash && { trash: '1' }) });
+  // How many rows to ask for. A different folder, filter or order starts again from the top.
+  const listKey = [status, category, sort, trash].join('|');
+  const [more, setMore] = useState({ key: listKey, limit: PAGE });
+  const limit = more.key === listKey ? more.limit : PAGE;
+  const qs = new URLSearchParams({ ...(status && { status }), ...(category && { category }), sort, ...(sort === 'title' || sort === 'name' ? { order: 'asc' } : {}), ...(trash && { trash: '1' }), ...(limit > PAGE && { limit: String(limit) }) });
   const list = useResource<{ documents: Doc[]; total: number }>(`/api/workspaces/${ws!.id}/documents?${qs}`);
   const catalog = useResource<{ categories: any[]; total: number; unfiled: number; types: string[] }>(`/api/workspaces/${ws!.id}/categories`);
   const cats: any[] = catalog.data?.categories ?? [];
@@ -140,7 +145,7 @@ export default function Documents() {
               : view === 'folders' ? <FolderView docs={docs} cats={cats} row={row} />
               : view === 'timeline' ? <TimelineView docs={docs} row={row} />
               : <EntityView docs={docs} row={row} />}
-            {!!list.data && list.data.total > docs.length && <p className="hint">Showing {docs.length} of {list.data.total}. Choose a folder or search to find the rest.</p>}
+            {!!list.data && list.data.total > docs.length && <div className="list-more"><p className="hint" role="status">Showing {docs.length} of {list.data.total}.{limit >= MOST && ' Choose a folder or search to find the rest.'}</p>{limit < MOST && <button type="button" className="btn" onClick={() => setMore({ key: listKey, limit: limit + PAGE })}>Show more</button>}</div>}
           </div>}
       </div>
       {chosen && <Proof key={chosen.id} wsId={ws!.id} id={chosen.id} />}

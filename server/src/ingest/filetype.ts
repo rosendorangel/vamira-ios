@@ -22,11 +22,15 @@ export function detectKind(buf: Buffer, filename: string): Kind | null {
   }
   if (name.endsWith('.txt') || name.endsWith('.md') || name.endsWith('.csv')) {
     // reject binary content masquerading as text
+    if (hasUtf16Mark(buf)) return 'txt';
     const sample = buf.subarray(0, 4096);
     if (sample.includes(0)) return null;
     return 'txt';
   }
   return null;
 }
+
+/** Windows Notepad's "Unicode" files start with this mark and hold a zero in every other byte. */
+export const hasUtf16Mark = (buf: Buffer) => (buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff);
 
 export const isImage = (k: Kind) => k === 'jpeg' || k === 'png' || k === 'heic' || k === 'webp';

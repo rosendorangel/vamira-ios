@@ -5,6 +5,7 @@ import type { Sent } from '../components/Filing';
  * Pages and files added on Scan that the server has not confirmed yet.
  * They wait in the workspace they were added to, so switching or opening another screen loses nothing,
  * and they never change workspace unless the person moves them. In memory only: signing out or closing the tab drops them.
+ * A session that runs out keeps them for the same person; anyone else signing in drops them.
  */
 export interface Page { id: string; blob: Blob; url: string; name: string }
 export interface Capture {
@@ -12,8 +13,10 @@ export interface Capture {
   /** What was last sent. It stays until the server confirms it, so a failed upload can be sent again as it was. */
   draft: { files: File[]; combine: boolean } | null;
   sent: Sent[] | null;
+  /** Files the server will never take (wrong type, empty, too large), with the reason. Sending them again would not help. */
+  refused: string[];
 }
-const NONE: Capture = { pages: [], busy: false, err: '', draft: null, sent: null };
+const NONE: Capture = { pages: [], busy: false, err: '', draft: null, sent: null, refused: [] };
 
 let all: ReadonlyMap<string, Capture> = new Map();
 const listeners = new Set<() => void>();
@@ -43,7 +46,13 @@ export function moveCapture(from: string, to: string) {
   put(new Map(all).set(from, NONE).set(to, moved));
 }
 
-export function dropCaptures() {
+let owner: string | null = null;
+export function captureFor(user: string) {
+  if (owner && owner !== user) dropCaptures();
+  owner = user;
+}
+
+function dropCaptures() {
   all.forEach((c) => c.pages.forEach((p) => URL.revokeObjectURL(p.url)));
   put(new Map());
 }

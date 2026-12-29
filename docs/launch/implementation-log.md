@@ -111,3 +111,13 @@ Also fixed: a document deleted while it was still being read left an encrypted P
 **Slide.** `useSlide` in `web/src/components/Layout.tsx`. Pointer events, so finger and mouse behave the same. Nothing switches until release. Up and down on the switch still scrolls the page. Tapping and the keyboard work as before.
 
 **Scan.** `web/src/lib/capture.ts` (new) holds pages, a failed upload and one in progress, per workspace and in memory only. Switching or opening another screen loses nothing, and the answer to an upload is shown only in the workspace it was sent to. Signing out drops everything; closing the tab does too.
+
+## Stress test fixes (2026-12-29, VAM-021, 024, 025)
+
+**Files.** One narrow picture (1 by 5000 px) took 3.1 GB of memory and blocked reading; picture size is now bounded both ways. Word and Excel files that unpack to more than 150 MB are refused before unpacking (`unpackedSize` in `server/src/ingest/extract.ts`). Text is read as UTF-8, UTF-16 or Windows letters, NUL characters are dropped, and only the first million characters are indexed, with a reason shown. Damaged, locked and empty files get a plain message and are not tried again. In a batch, bad files are named and the good ones go in.
+
+**Requests.** Impossible dates, broken JSON, blank names, repeated folder names and restoring a file that was added again answer with a reason instead of an error 500. Folder names and search work in any alphabet.
+
+**App.** Pages waiting on Scan survive an expired sign-in for the same person and are dropped for anyone else. Documents has "Show more", up to 2,000. Very long names wrap.
+
+**Limits.** The unpacked size is the one the file declares. A long text file can still pause the server for about a second. After a crash, a document that was being read starts again after about two minutes. Run on the embedded database with the offline reader; not on Postgres, Gemini, Safari, Firefox or a real iPhone. No schema change.
