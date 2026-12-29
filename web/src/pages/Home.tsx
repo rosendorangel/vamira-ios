@@ -50,7 +50,7 @@ function Overview({ s, deadlines }: { s: any; deadlines: Deadline[] }) {
   const overdue = open.filter((d) => daysUntil(d.dueDate) < 0).length;
   const attention = [
     { n: overdue, one: 'overdue task', many: 'overdue tasks', to: '/tasks', cls: 'danger' },
-    { n: toReview, one: 'document to review', many: 'documents to review', to: review.length === 1 ? `/documents/${review[0].id}` : `/documents${s.counts.needs_review ? '?status=needs_review' : '?status=failed'}`, cls: 'warn' },
+    { n: toReview, one: 'document to review', many: 'documents to review', to: review.length === 1 ? `/documents/${review[0].id}` : '/inbox', cls: 'warn' },
     { n: s.unconfirmedDeadlines, one: 'date to confirm', many: 'dates to confirm', to: '/tasks', cls: 'warn' },
   ].filter((a) => a.n > 0);
   // A document waiting for review is listed once, not again under Recent.
@@ -65,7 +65,7 @@ function Overview({ s, deadlines }: { s: any; deadlines: Deadline[] }) {
       <div className="home-grid">
         {shown.length > 0 && (
           <section className="area-review">
-            <h2 className="section-title">Needs your review {toReview > shown.length && <Link to="/documents?status=needs_review">See all {toReview}</Link>}</h2>
+            <h2 className="section-title">Needs your review {toReview > shown.length && <Link to="/inbox">See all {toReview}</Link>}</h2>
             <div className="card list">{shown.map((d) => <DocRow key={d.id} d={d} />)}</div>
           </section>
         )}

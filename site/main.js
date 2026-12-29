@@ -1,5 +1,5 @@
-// vamira.app: the opening story, the hands-on sample, the unclear date, the two workspaces, the source viewer and the early-access email.
-import { DOCS, FACTS, LIBRARY, QUESTIONS, esc, pageHTML, search } from './sample.js';
+// vamira.app: the folder shelf and its story, the hands-on sample, the unclear date, the two workspaces, the source viewer and the early-access email.
+import { DOCS, FACTS, LIBRARY, QUESTIONS, START, esc, filedHTML, folder, others, pageHTML, papers, proofHTML, search, sheetHTML } from './sample.js';
 
 const byId = (id) => document.getElementById(id);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -44,65 +44,98 @@ function choices(buttons, pick) {
   dlg.addEventListener('close', () => { body.textContent = ''; opener?.focus({ preventScroll: true }); });
 })();
 
-// ---- From paperwork to proof: five seconds on one timeline. The page's own markup is the last frame, so ending early is always safe ----
+// ---- The folder shelf and the sample below it. One folder id drives the shelf, the index, the action and the sample ----
 (() => {
-  const stage = byId('stage'), inner = stage.querySelector('.stage__in'), replay = byId('replay');
-  const root = document.documentElement;
-  const TOTAL = 5000, at = (s) => s / 5;
-  let running = [], onScreen = false, played = false;
-
-  const finish = () => { running.forEach((a) => a.cancel()); running = []; replay.textContent = 'Replay'; };
+  const root = document.documentElement, shelf = byId('shelf'), index = byId('index');
+  const stage = byId('sample'), inner = stage.querySelector('.stage__in'), replay = byId('replay'), title = byId('stage-title');
+  const folds = [...shelf.querySelectorAll('.fold')], rows = [...index.querySelectorAll('button')], again = document.querySelector('.index__go');
   const $ = (s) => inner.querySelector(s);
+  let f = folder(START), running = [], onScreen = false, played = false;
+
+  const finish = () => { root.classList.remove('holds'); running.forEach((a) => a.cancel()); running = []; replay.textContent = 'Replay'; };
+
+  /** Marks one value on the sheet and keeps the row that points at it in step. */
+  const mark = (id) => {
+    byId('stage-page').innerHTML = sheetHTML(f, id);
+    $('[data-show]').setAttribute('aria-pressed', String(id === f.pick));
+  };
+  /** Puts the open folder's paper in the sample. */
+  const fill = () => {
+    const d = DOCS[f.doc], [b, c] = others(f);
+    title.textContent = d.title; byId('stage-folder').textContent = f.name; byId('stage-no').textContent = `Page ${f.page} of ${d.pages.length}`;
+    byId('filed').innerHTML = filedHTML(f); byId('proof').innerHTML = proofHTML(f);
+    $('.sheet--b .paper').innerHTML = pageHTML(b.doc, b.page); $('.sheet--c .paper').innerHTML = pageHTML(c.doc, c.page);
+    mark(f.ask);
+  };
+  const select = (id) => {
+    if (id === f.id) return;
+    f = folder(id); shelf.classList.add('is-used');
+    folds.forEach((x) => x.classList.toggle('is-open', x.dataset.folder === id));
+    rows.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.folder === id)));
+    byId('explore-say').textContent = again.querySelector('[data-say]').textContent = `Explore ${f.verb}`; byId('explore-n').textContent = again.querySelector('[data-n]').textContent = papers(f.count);
+    finish(); played = false; fill();
+  };
+  // Pointing at a row, or reaching it by keyboard, lifts its folder a little. Only a click, a tap or Enter opens it.
+  const peek = (e) => { const id = e.target.closest?.('button')?.dataset.folder; folds.forEach((x) => x.classList.toggle('is-peek', x.dataset.folder === id)); };
+  for (const type of ['pointerover', 'focusin']) index.addEventListener(type, peek);
+  for (const type of ['pointerleave', 'focusout']) index.addEventListener(type, () => peek({ target: {} }));
+  index.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) select(b.dataset.folder); });
+  shelf.addEventListener('click', (e) => { const x = e.target.closest('.fold'); if (x) x.dataset.folder === f.id ? go(true) : select(x.dataset.folder); });
+
   /** frames: [seconds, styles]. Before the first frame its styles hold, after the last one the page's own styles do. */
-  const run = (el, frames, pseudoElement) => {
+  const TOTAL = 4.4;
+  const run = (el, frames) => {
     if (!el) return;
-    const kf = frames.map(([s, st]) => ({ easing: EASE, ...st, offset: at(s) }));
+    const kf = frames.map(([s, st]) => ({ easing: EASE, ...st, offset: s / TOTAL }));
     if (kf[0].offset > 0) kf.unshift({ ...kf[0], offset: 0, easing: 'linear' });
     if (kf.at(-1).offset < 1) kf.push({ ...kf.at(-1), offset: 1 });
-    running.push(el.animate(kf, { duration: TOTAL, pseudoElement }));
+    running.push(el.animate(kf, TOTAL * 1000));
   };
 
-  function play() {
-    finish();
+  /** The rest of the story. `from` is where the sheet stood in its folder, so the same paper carries on from there. */
+  function play(from) {
+    finish(); mark(f.ask);
     const wide = getComputedStyle($('.filed')).display !== 'none';
     const S = inner.getBoundingClientRect(), A = $('.sheet--a'), a = A.getBoundingClientRect();
     const rel = (r) => ({ x: r.left - a.left, y: r.top - a.top, w: r.width });
-    const slot = (name) => { const r = rel($(`[data-slot=${name}]`).getBoundingClientRect()); return `translate(${r.x}px, ${r.y}px) rotate(0deg) scale(${r.w / a.width})`; };
+    const at = (r) => `translate(${r.x}px, ${r.y}px) rotate(0deg) scale(${r.w / a.width})`;
+    const slot = (name) => at(rel($(`[data-slot=${name}]`).getBoundingClientRect()));
     const fact = (id) => A.querySelector(`[data-fact=${id}]`);
 
     if (wide) {
-      // Papers fan out in the middle, the invoice comes forward and is read, then all three settle into named rows.
-      const mid = (S.width - a.width) / 2 - (a.left - S.left);
+      // The sheet from the folder comes forward and is read, two more papers join it, then all three settle into named rows.
+      const mid = S.width * .46 - a.width / 2 - (a.left - S.left);
       const put = (dx, dy, deg, s) => `translate(${mid + dx}px, ${dy}px) rotate(${deg}deg) scale(${s})`;
-      const pile = put(a.width * .17, 70, 0, .66);
-      run(A, [[0, { transform: pile }], [.7, { transform: put(a.width * .17, 58, -2, .68) }], [1.05, { transform: put(0, 0, 0, 1) }], [1.55, { transform: put(0, 0, 0, 1) }], [2.15, { transform: slot('a') }], [3.15, { transform: slot('a') }], [3.85, { transform: 'none' }]]);
-      run($('.sheet--b'), [[0, { opacity: 1, transform: pile }], [.7, { opacity: 1, transform: put(-a.width * .3, 104, -13, .62) }], [1.5, { opacity: 1, transform: put(-a.width * .36, 110, -13, .62) }], [2.15, { opacity: 1, transform: slot('b') }], [3.1, { opacity: 1, transform: slot('b') }], [3.4, { opacity: 0, transform: slot('b') }]]);
-      run($('.sheet--c'), [[0, { opacity: 1, transform: pile }], [.7, { opacity: 1, transform: put(a.width * .74, 66, 11, .62) }], [1.5, { opacity: 1, transform: put(a.width * .82, 70, 11, .62) }], [2.15, { opacity: 1, transform: slot('c') }], [3.1, { opacity: 1, transform: slot('c') }], [3.4, { opacity: 0, transform: slot('c') }]]);
-      run($('.filed'), [[1.9, { opacity: 0 }], [2.25, { opacity: 1 }], [3.1, { opacity: 1 }], [3.4, { opacity: 0 }]]);
+      // The invoice stays large enough to recognise and stands beside the rows it is filed in.
+      const aside = at({ x: 0, y: $('.filed').getBoundingClientRect().top - a.top, w: a.width * .36 });
+      const pile = put(a.width * .17, 60, 0, .66), first = from ? at(rel(from)) : pile;
+      run(A, [[0, { transform: first }], [.45, { transform: put(0, 0, 0, 1) }], [.95, { transform: put(0, 0, 0, 1) }], [1.55, { transform: aside }], [2.55, { transform: aside }], [3.25, { transform: 'none' }]]);
+      run($('.sheet--b'), [[.2, { opacity: 0, transform: pile }], [.3, { opacity: 1, transform: pile }], [.85, { opacity: 1, transform: put(-a.width * .36, 110, -9, .62) }], [1.55, { opacity: 1, transform: slot('b') }], [2.5, { opacity: 1, transform: slot('b') }], [2.8, { opacity: 0, transform: slot('b') }]]);
+      run($('.sheet--c'), [[.2, { opacity: 0, transform: pile }], [.3, { opacity: 1, transform: pile }], [.85, { opacity: 1, transform: put(a.width * .82, 70, 8, .62) }], [1.55, { opacity: 1, transform: slot('c') }], [2.5, { opacity: 1, transform: slot('c') }], [2.8, { opacity: 0, transform: slot('c') }]]);
+      run($('.filed'), [[1.3, { opacity: 0 }], [1.65, { opacity: 1 }], [2.5, { opacity: 1 }], [2.8, { opacity: 0 }]]);
     } else {
-      run(A, [[0, { transform: 'translateY(46px) rotate(-3deg)' }], [.7, { transform: 'none' }]]);
+      run(A, [[0, { transform: from ? at(rel(from)) : 'translateY(46px)' }], [.45, { transform: 'none' }]]);
     }
 
-    run($('.scan'), [[wide ? 1 : .7, { opacity: 0, transform: 'translateY(-130px)' }], [wide ? 1.05 : .75, { opacity: 1, transform: 'translateY(-130px)', easing: 'cubic-bezier(.4, 0, .6, 1)' }], [1.5, { opacity: 1, transform: `translateY(${A.offsetHeight - 60}px)` }], [1.58, { opacity: 0, transform: `translateY(${A.offsetHeight - 60}px)` }]]);
+    const end = `translateY(${A.offsetHeight - 60}px)`;
+    run($('.scan'), [[.4, { opacity: 0, transform: 'translateY(-130px)' }], [.45, { opacity: 1, transform: 'translateY(-130px)', easing: 'cubic-bezier(.4, 0, .6, 1)' }], [.9, { opacity: 1, transform: end }], [.98, { opacity: 0, transform: end }]]);
     // The value itself keeps its place on the paper. Its highlight appears as the scan passes and turns solid when it becomes the source.
     const token = (n) => getComputedStyle(root).getPropertyValue(n).trim(), ink = token('--ink'), source = token('--source');
-    const plain = { backgroundColor: `${source}00`, color: ink }, read = { backgroundColor: `${source}29`, color: ink };
-    run(fact('total'), [[1.2, plain], [1.32, read], [3.9, read], [4.4, plain]]);
-    run(fact('due'), [[1.26, plain], [1.38, read], [4.1, read], [4.55, { backgroundColor: source, color: '#fff' }]]);
-    run(A.querySelector('.pg-head'), [[1.05, { color: ink }], [1.2, { color: source }], [1.7, { color: ink }]]);
+    const plain = { backgroundColor: `${source}00`, color: ink }, read = { backgroundColor: `${source}29`, color: ink }, solid = { backgroundColor: source, color: '#fff' };
+    run(fact(f.pick), [[0, from ? solid : plain], [.35, from ? solid : plain], [.72, read], [3.3, read], [3.8, plain]]);
+    run(fact(f.ask), [[.66, plain], [.78, read], [3.5, read], [3.95, solid]]);
 
     // A value lifts off the paper (or its row) into the card that uses it.
-    const lift = (card, from, start) => {
-      const c = $(card), end = c.getBoundingClientRect(), o = $(from)?.getBoundingClientRect() ?? end;
-      const x = wide ? o.left - end.left : 0, y = wide ? o.top - end.top : -36;
+    const lift = (card, start, src) => {
+      const c = $(card), to = c.getBoundingClientRect(), o = $(src)?.getBoundingClientRect() ?? to;
+      const x = wide ? o.left - to.left : 0, y = wide ? o.top - to.top : -36;
       run(c, [[start, { opacity: 0, transform: `translate(${x}px, ${y}px) scale(${wide ? .55 : 1})`, transformOrigin: '0 0' }], [start + .22, { opacity: 1 }], [start + .8, { opacity: 1, transform: 'none', transformOrigin: '0 0' }]]);
     };
-    lift('.reminder', '[data-from=due]', 2.3);
-    lift('.factline', '[data-from=total]', 3.1);
-    run($('.bubble'), [[3.95, { opacity: 0, transform: 'translateY(12px)' }], [4.2, { opacity: 1, transform: 'none' }]]);
-    run($('.answer'), [[4.3, { opacity: 0, transform: 'translateY(14px)' }], [4.7, { opacity: 1, transform: 'none' }]]);
+    lift('.reminder', 1.7, '[data-from=ask]');
+    lift('.factline', 2.5, '[data-from=pick]');
+    run($('.bubble'), [[3.35, { opacity: 0, transform: 'translateY(12px)' }], [3.6, { opacity: 1, transform: 'none' }]]);
+    run($('.answer'), [[3.7, { opacity: 0, transform: 'translateY(14px)' }], [4.1, { opacity: 1, transform: 'none' }]]);
 
-    root.classList.remove('will-play');
     replay.textContent = 'Skip';
     const mine = running;
     // All share one start, so they are one timeline. When the longest ends the page is simply itself.
@@ -110,20 +143,36 @@ function choices(buttons, pick) {
     if (!onScreen) running.forEach((x) => x.pause());
   }
 
-  if (!stage.animate || !('IntersectionObserver' in window)) { root.classList.remove('will-play'); return; }
+  const moves = !!stage.animate && 'IntersectionObserver' in window;
+  /** Takes the open folder's sheet down to the sample: with the story, or straight to the review with the marked value still marked. */
+  function go(story) {
+    const from = shelf.querySelector('.is-open .paper').getBoundingClientRect();
+    const seen = from.bottom > 0 && from.top < innerHeight;
+    shelf.classList.add('is-used'); played = true; onScreen = true;
+    stage.scrollIntoView({ behavior: 'instant', block: 'start' });
+    title.focus({ preventScroll: true });
+    if (story && moves && !calm.matches) play(seen ? from : null); else { finish(); mark(story ? f.ask : f.pick); }
+  }
+  for (const b of [byId('explore'), again]) b.addEventListener('click', (e) => { e.preventDefault(); go(true); });
+  byId('try').addEventListener('click', (e) => { e.preventDefault(); go(false); });
+  byId('back').addEventListener('click', (e) => { e.preventDefault(); finish(); byId('sort').scrollIntoView({ behavior: 'instant' }); rows.find((x) => x.dataset.folder === f.id).focus({ preventScroll: true }); });
+  inner.addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (b) mark(b.getAttribute('aria-pressed') === 'true' ? f.ask : f.pick); });
+
+  fill();
+  if (!moves) return;
   replay.hidden = false;
   replay.addEventListener('click', () => (running.length ? finish() : (onScreen = true, play())));
   // Anyone who reaches for the example gets the finished one at once.
   for (const type of ['pointerdown', 'keydown']) stage.addEventListener(type, (e) => { if (e.target !== replay && running.length) finish(); });
-  document.querySelector('[data-try]').addEventListener('click', finish);
   let width = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; finish(); } });
   calm.addEventListener('change', () => { if (calm.matches) finish(); });
+  if (!calm.matches) root.classList.add('holds');
   new IntersectionObserver(([x]) => {
     onScreen = x.isIntersecting;
-    if (onScreen && !played) { played = true; if (calm.matches) root.classList.remove('will-play'); else document.fonts.ready.then(play); }
+    if (onScreen && !played) { played = true; if (calm.matches) finish(); else document.fonts.ready.then(() => play()); }
     else running.forEach((a) => (onScreen ? a.play() : a.pause()));
-  }, { threshold: .15 }).observe(stage);
+  }, { threshold: .3 }).observe(stage);
 })();
 
 // ---- Hands-on sample ----

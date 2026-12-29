@@ -1,6 +1,25 @@
 # Vamira launch status
 
-_Last updated: 2026-12-28 (session 3). Read this first when resuming._
+_Last updated: 2026-12-29 (session 4). Read this first when resuming._
+
+## Session 4, 2026-12-29: folder shelf, Inbox and field review
+
+Ro approved the design on 2026-12-29. It was built in a folder without Git and first committed on branch `claude/project-thread-p3kwcj`, together with the finger slide and VAM-026. Not merged or deployed. The newer pictures and recordings (`captures/folders/`, `captures/addendum 01/`) stay on Ro's PC.
+
+| Area | What changed |
+|---|---|
+| Website | Interactive folder shelf as the first screen, leading into the checked answer |
+| App library | Folder shelf, index, files and original page together; returns to the same place |
+| Inbox | New screen for everything waiting on a decision, with the reason |
+| Field review | Correct one value in place; each value says how it is known; "Check original" when the words can't be found |
+| Design addendum 01 | Deep blue open folder and cover lift on the website; gliding workspace switch; upload, read, review and file as separate steps on Scan |
+| Finger slide | The workspace indicator follows a finger or mouse and switches on release |
+| Scan | Pages not uploaded wait in their workspace (VAM-026) |
+| Server | Revised invoices held for review; corrections survive a re-read, even one already running; removed members' readings discarded; real counts beyond 200 documents |
+
+Checks: 97 of 97 server tests, type checks and web build passed. Browser results are in `docs/redesign/QA results.md`. Release verdicts below are unchanged: this work removes none of the blockers.
+
+**Merging this to `main` publishes the new website,** because it changes `site/`.
 
 ## Where things are
 

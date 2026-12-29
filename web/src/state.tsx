@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, type ChatAnswer, type Workspace } from './api';
+import { dropCaptures } from './lib/capture';
+import { dropPlace } from './lib/place';
 import { I } from './icons';
 
 interface User { id: string; email: string; name: string; mfaEnabled: boolean }
@@ -38,13 +40,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const epoch = useRef(0);
   const lastSource = useRef<string | null>(null);
   /** Drops everything one workspace put on screen. A reply still on its way sees the new epoch and is thrown away. */
-  const forget = useCallback(() => { epoch.current++; lastSource.current = null; setTurns([]); setChatBusy(false); setToast(null); }, []);
+  const forget = useCallback(() => { epoch.current++; lastSource.current = null; setTurns([]); setChatBusy(false); setToast(null); dropPlace(); }, []);
 
   const refresh = useCallback(async () => {
     try {
       const me = await api.get('/api/auth/me');
       setBootError(null);
-      setUser(me.user); setMfaPending(!!me.mfaPending); setWorkspaces(me.workspaces ?? []); if (!me.user) forget();
+      setUser(me.user); setMfaPending(!!me.mfaPending); setWorkspaces(me.workspaces ?? []); if (!me.user) { forget(); dropCaptures(); }
       if (me.user) setSystem(await api.get('/api/system').catch(() => null));
     } catch (e: any) { setBootError(e); }
     setLoading(false);
@@ -99,6 +101,13 @@ export function useResource<T = any>(url: string) {
   return { data: now?.data ?? null, previous, error: now?.error ?? null, loading: !now, reload };
 }
 export const isNotFound = (e: Error | null) => e instanceof ApiError && e.status === 404;
+
+/** Follows a media query, for the few places where the layout changes what a control does. */
+export function useMedia(q: string) {
+  const [on, setOn] = useState(() => matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q); const f = () => setOn(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [q]);
+  return on;
+}
 
 /** Poll while a condition holds (used for documents that are still processing). */
 export function usePoll(fn: () => void, active: boolean, ms = 2000) {
