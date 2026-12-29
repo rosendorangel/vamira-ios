@@ -1,6 +1,6 @@
 import type { AppContext } from '../context.js';
 import type { Db } from '../db/index.js';
-import { uuid, sha256, isoDate } from '../lib/util.js';
+import { uuid, sha256, isoDate, noNul, UnreadableError } from '../lib/util.js';
 import { detectKind, isImage } from '../ingest/filetype.js';
 import { enhanceScan, BLUR_THRESHOLD } from '../ingest/image.js';
 import { ocrImage } from '../ingest/ocr.js';
@@ -18,6 +18,9 @@ import { otherVersions, invoiceNumber, totalOf } from '../lib/versions.js';
 
 const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/webp': 'webp', 'text/plain': 'txt',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx' };
+
+/** About 300 full pages. Longer text would hold up everyone else while it is indexed. */
+const MAX_TEXT = 1_000_000;
 
 export async function recordUsage(db: Db, e: { workspaceId: string; documentId?: string | null; operation: string; provider: string; model: string; inputTokens: number; outputTokens: number; latencyMs: number }) {
   await db.query('INSERT INTO ai_usage (id,workspace_id,document_id,operation,provider,model,input_tokens,output_tokens,cost_usd,latency_ms) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
@@ -45,7 +48,7 @@ export async function processDocument(ctx: AppContext, documentId: string) {
     if (isImage(kind)) {
       let enhanced;
       try { enhanced = await enhanceScan(data); }
-      catch { throw new Error(kind === 'heic' ? 'This HEIC photo could not be decoded. Export it as JPEG and upload again.' : 'Image could not be decoded'); }
+      catch { throw new UnreadableError(kind === 'heic' ? 'This HEIC photo could not be decoded. Export it as JPEG and upload again.' : 'This picture looks damaged. Take or save it again.'); }
       pageImages.push(enhanced.image);
       const o = await ocrImage(enhanced.image);
       pages.push({ page: pages.length + 1, text: o.text, engine: 'tesseract-local', confidence: o.confidence, sharpness: enhanced.sharpness });
@@ -59,6 +62,12 @@ export async function processDocument(ctx: AppContext, documentId: string) {
       for (const p of extracted) pages.push({ ...p, page: pages.length + 1 });
     }
   }
+  let room = MAX_TEXT, cutFrom = 0;
+  for (const p of pages) {
+    p.text = noNul(p.text);
+    if (p.text.length > room) { p.text = p.text.slice(0, room); cutFrom ||= p.page; }
+    room -= p.text.length;
+  }
   const fullText = pages.map((p) => `[[page ${p.page}]]\n${p.text}`).join('\n\n');
   const plainLen = pages.reduce((n, p) => n + p.text.trim().length, 0);
 
@@ -67,6 +76,7 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   const sensitive = detectSensitive(fullText);
   const reasons: string[] = [];
   if (plainLen < 20) reasons.push('Very little readable text was found');
+  if (cutFrom) reasons.push(`This file is very long. Only the first part, up to page ${cutFrom}, can be searched.`);
   if (skippedOcrPages) reasons.push(`Only the first ${MAX_OCR_PAGES} scanned pages were read; ${skippedOcrPages} more were skipped`);
   const lowOcr = pages.filter((p) => p.confidence !== null && p.confidence < 0.6);
   if (lowOcr.length) reasons.push(`Low OCR confidence on page(s) ${lowOcr.map((p) => p.page).join(', ')}`);

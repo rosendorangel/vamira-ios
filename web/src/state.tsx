@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, type ChatAnswer, type Workspace } from './api';
-import { dropCaptures } from './lib/capture';
+import { captureFor } from './lib/capture';
 import { dropPlace } from './lib/place';
 import { I } from './icons';
 
@@ -46,7 +46,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const me = await api.get('/api/auth/me');
       setBootError(null);
-      setUser(me.user); setMfaPending(!!me.mfaPending); setWorkspaces(me.workspaces ?? []); if (!me.user) { forget(); dropCaptures(); }
+      setUser(me.user); setMfaPending(!!me.mfaPending); setWorkspaces(me.workspaces ?? []); if (me.user) captureFor(me.user.id); else forget();
       if (me.user) setSystem(await api.get('/api/system').catch(() => null));
     } catch (e: any) { setBootError(e); }
     setLoading(false);

@@ -12,19 +12,24 @@ export interface IncomingFile { name: string; data: Buffer }
  */
 export async function ingestDocument(ctx: AppContext, workspaceId: string, userId: string, files: IncomingFile[], combine: boolean) {
   if (!files.length) throw new HttpError(400, 'No files received');
-  const typed = files.map((f) => {
-    if (f.data.length > ctx.cfg.maxUploadBytes) throw new HttpError(413, `${f.name} is larger than the upload limit`);
+  const typed: (IncomingFile & { kind: Kind })[] = [];
+  const refused: { name: string; error: HttpError }[] = [];
+  for (const f of files) {
     const kind = detectKind(f.data, f.name);
-    if (!kind) throw new HttpError(415, `${f.name}: unsupported file type. Use PDF, JPEG, PNG, HEIC, WEBP, DOCX, XLSX or TXT.`);
-    return { ...f, kind };
-  });
+    const error = !f.data.length ? new HttpError(400, `${f.name} is empty`)
+      : f.data.length > ctx.cfg.maxUploadBytes ? new HttpError(413, `${f.name} is larger than ${Math.round(ctx.cfg.maxUploadBytes / 1048576)} MB, the most Vamira takes`)
+      : !kind ? new HttpError(415, `${f.name}: unsupported file type. Use PDF, JPEG, PNG, HEIC, WEBP, DOCX, XLSX or TXT.`) : null;
+    if (error) refused.push({ name: f.name, error }); else typed.push({ ...f, kind: kind! });
+  }
+  // One document must be complete. In a batch of separate files, one bad file must not hold back the others.
+  if (refused.length && (combine || !typed.length)) throw refused[0].error;
   const groups: (typeof typed)[] = combine
     ? (typed.every((f) => isImage(f.kind)) ? [typed] : (() => { throw new HttpError(400, 'Only images can be combined into one multi-page document'); })())
     : typed.map((f) => [f]);
 
   const results = [];
   for (const group of groups) results.push(await ingestGroup(ctx, workspaceId, userId, group));
-  return results;
+  return { results, rejected: refused.map((r) => ({ name: r.name, error: r.error.message })) };
 }
 
 async function ingestGroup(ctx: AppContext, workspaceId: string, userId: string, group: { name: string; data: Buffer; kind: Kind }[]) {

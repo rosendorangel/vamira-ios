@@ -10,7 +10,7 @@ import { I } from '../icons';
 export default function Scan() {
   const { ws, workspaces } = useApp();
   const captures = useCaptures();
-  const { pages, busy, err, draft, sent } = captures.get(ws!.id) ?? captureIn(ws!.id);
+  const { pages, busy, err, draft, sent, refused } = captures.get(ws!.id) ?? captureIn(ws!.id);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [camera, setCamera] = useState<'off' | 'on' | 'unavailable'>('off');
@@ -25,7 +25,7 @@ export default function Scan() {
   useEffect(() => { if (err) retryRef.current?.focus(); }, [err]);
   useEffect(() => { if (busy) panel.current?.focus({ preventScroll: true }); }, [busy]);
 
-  useEffect(() => () => { streamRef.current?.getTracks().forEach((t) => t.stop()); setCapture(ws!.id, { sent: null }); }, []); // eslint-disable-line
+  useEffect(() => () => { streamRef.current?.getTracks().forEach((t) => t.stop()); setCapture(ws!.id, { sent: null, refused: [] }); }, []); // eslint-disable-line
 
   async function startCamera() {
     try {
@@ -62,19 +62,24 @@ export default function Scan() {
   async function send(files: File[], combine: boolean) {
     if (!files.length || busy) return;
     const id = ws!.id; // the answer belongs here, even if the person has moved on by then
-    stopCamera(); setCapture(id, { busy: true, err: '', draft: { files, combine } }); setSaid('Uploading.');
+    stopCamera(); setCapture(id, { busy: true, err: '', refused: [], draft: { files, combine } }); setSaid('Uploading.');
     try {
       const fd = new FormData();
       files.forEach((f) => fd.append('files', f, f.name));
       if (combine) fd.append('combine', 'true');
-      const r = await api.post<{ documents: Sent[] }>(`/api/workspaces/${id}/documents`, fd);
+      const r = await api.post<{ documents: Sent[]; rejected: { name: string; error: string }[] }>(`/api/workspaces/${id}/documents`, fd);
       if (combine) pages.forEach((p) => URL.revokeObjectURL(p.url));
-      setCapture(id, { busy: false, draft: null, sent: r.documents, ...(combine ? { pages: [] } : {}) });
-    } catch (e: any) { setSaid(''); setCapture(id, { busy: false, err: e instanceof ApiError ? e.message : "Vamira can't reach your server." }); }
+      setCapture(id, { busy: false, draft: null, sent: r.documents, refused: r.rejected.map((x) => x.error), ...(combine ? { pages: [] } : {}) });
+    } catch (e: any) {
+      setSaid('');
+      // The files themselves are the problem: offering to send them again would only fail again.
+      if (e instanceof ApiError && [400, 413, 415].includes(e.status)) setCapture(id, { busy: false, draft: null, refused: [e.message] });
+      else setCapture(id, { busy: false, err: e instanceof ApiError ? e.message : "Vamira can't reach your server." });
+    }
   }
   const save = () => send(pages.map((p, i) => new File([p.blob], `page-${i + 1}-${p.name}`, { type: p.blob.type })), true);
   const uploadFiles = (files: File[]) => send(files, false);
-  const more = () => { setCapture(ws!.id, { sent: null }); setSaid(''); requestAnimationFrame(() => startRef.current?.focus()); };
+  const more = () => { setCapture(ws!.id, { sent: null, refused: [] }); setSaid(''); requestAnimationFrame(() => startRef.current?.focus()); };
 
   return (
     <div className="page narrow">
@@ -87,6 +92,7 @@ export default function Scan() {
       })}
       <p className="sr-only" role="status">{said}</p>
       {err && draft && <div className="notice danger" role="alert"><I.alert width={16} aria-hidden="true" /><span>Upload didn't finish. {err} {draft.combine ? 'Your pages are still here, in order.' : draft.files.length === 1 ? `${draft.files[0].name} is still here.` : `Your ${draft.files.length} files are still here.`}</span><button ref={retryRef} type="button" className="btn sm" onClick={() => (draft.combine ? save() : uploadFiles(draft.files))}>Try again</button></div>}
+      {refused.length > 0 && <div className="notice danger" role="alert"><I.alert width={16} aria-hidden="true" /><div className="refused"><b>{refused.length === 1 ? 'Not added' : `${refused.length} files not added`}</b><ul>{refused.map((x, i) => <li key={i}>{x}</li>)}</ul></div><button type="button" className="btn sm" onClick={() => setCapture(ws!.id, { refused: [] })}>Dismiss</button></div>}
       {(busy || sent) && <div ref={panel} tabIndex={-1} className="filing-panel">
         {busy || !sent ? <Uploading count={draft?.files.length ?? 1} /> : sent.length === 1 ? <FilingOne wsId={ws!.id} sent={sent[0]} say={setSaid} onMore={more} /> : <FilingMany wsId={ws!.id} sent={sent} say={setSaid} onMore={more} />}
       </div>}

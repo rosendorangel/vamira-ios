@@ -105,7 +105,7 @@ export function offlineClassify(text: string, categories: { slug: string; name: 
 }
 
 const STOP = new Set('the a an and or of to in on for is are was were be by with my me i our your what when where which who how does do did this that it from at as all any show find'.split(' '));
-export const queryTerms = (q: string) => q.toLowerCase().match(/[a-z0-9$.]+/g)?.filter((w) => w.length > 2 && !STOP.has(w)) ?? [];
+export const queryTerms = (q: string) => q.toLowerCase().match(/[\p{L}\p{N}$.]+/gu)?.filter((w) => w.length > 2 && !STOP.has(w)) ?? [];
 
 const stem = (w: string) => w.replace(/[^a-z0-9]/g, '').slice(0, 5);
 

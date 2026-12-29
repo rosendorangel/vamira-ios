@@ -1,6 +1,7 @@
 import type { AppContext } from '../context.js';
 import { claimNext, recoverStale } from './queue.js';
 import { processDocument } from './process.js';
+import { UnreadableError } from '../lib/util.js';
 
 /** Runs one job if available. Returns false when the queue is empty. */
 export async function runOnce(ctx: AppContext): Promise<boolean> {
@@ -15,7 +16,7 @@ export async function runOnce(ctx: AppContext): Promise<boolean> {
     await ctx.db.query(`UPDATE jobs SET status='succeeded', locked_at=NULL, last_error=NULL, updated_at=now() WHERE id=$1`, [job.id]);
   } catch (e: any) {
     const msg = String(e?.message ?? e).slice(0, 500);
-    const final = job.attempts >= job.max_attempts;
+    const final = e instanceof UnreadableError || job.attempts >= job.max_attempts;
     const backoffSec = 5 * 2 ** (job.attempts - 1);
     await ctx.db.query(
       `UPDATE jobs SET status=$2, locked_at=NULL, last_error=$3, run_after=now() + ($4 || ' seconds')::interval, updated_at=now() WHERE id=$1`,

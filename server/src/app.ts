@@ -52,6 +52,10 @@ export function buildApp(ctx: AppContext) {
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message }, err.status as any);
     if (err instanceof ZodError) return c.json({ error: 'Invalid request', details: err.issues.map((i) => `${i.path.join('.')}: ${i.message}`) }, 400);
+    if (err instanceof SyntaxError) return c.json({ error: 'Invalid request' }, 400);
+    // Values the database refuses (class 22: impossible dates, numbers out of range, NUL characters) are the request's fault.
+    const code = String((err as { code?: unknown }).code ?? '');
+    if (/^22[0-9A-Z]{3}$/.test(code)) return c.json({ error: "That value can't be saved. Check dates, numbers and special characters." }, 400);
     console.error('[vamira] unhandled', err);
     return c.json({ error: 'Something went wrong' }, 500);
   });

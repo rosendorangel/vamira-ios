@@ -29,9 +29,9 @@ Severity: S1 blocks safe use or launch, S2 harms a core task, S3 friction. Statu
 | VAM-018 | A correction made while the document was being re-read brought the wrong value back | Independent code review; test "keeps a correction made while..." | S1 | **Done** |
 | VAM-019 | Corrected and unconfirmed dates looked as if they were read from the page | Independent design review | S1 | **Done**: marked "By you" or "Not confirmed" |
 | VAM-020 | Capture: no preview of page order or single-page retake before sending | Brief | S2 | Open |
-| VAM-021 | Timeouts and an expired session in the middle of a task not exercised end to end | Not run | S2 | Open |
+| VAM-021 | Timeouts and an expired session in the middle of a task not exercised end to end | Not run | S2 | **Done** in the browser: expired sign-in and lost connection with pages waiting, 2026-12-29. Not on a real iPhone |
 | VAM-022 | Unreadable scan: the full path from failure to a successful retake not exercised | Not run | S2 | Open |
 | VAM-023 | No measurement plan for a private beta | Brief | S3 | Open |
-| VAM-024 | Security findings from `npm audit` not reviewed | Not run | S2 | Open |
-| VAM-025 | An empty (0-byte) file is accepted and stored as a document that needs review | Found while testing uploads, 2026-12-29 | S3 | Open |
+| VAM-024 | Security findings from `npm audit` not reviewed | Not run | S2 | **Reviewed** 2026-12-29: hono updated. Two remain through exceljs (unzipper, uuid) with no safe update yet; Vamira never unpacks to disk |
+| VAM-025 | An empty (0-byte) file is accepted and stored as a document that needs review | Found while testing uploads, 2026-12-29 | S3 | **Done**: empty files are refused by name, 2026-12-29 |
 | VAM-026 | Switching workspace on Scan drops pages not yet uploaded. The screen says to switch first, but nothing asks | Read in the code, 2026-12-29 | S2 | **Done**: pages and failed files wait in their own workspace, with a notice and "Move to" in the other |

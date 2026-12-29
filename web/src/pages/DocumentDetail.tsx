@@ -313,12 +313,12 @@ function DetailsForm({ d, cats, base, onSaved, edit, setEdit }: { d: any; cats: 
   return (
     <form className="card card-pad" aria-label="Edit details" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
       <h2 className="section-title">Edit details</h2>
-      <Field label="Title">{(p) => <input {...p} className="input" value={f.title} onChange={set('title')} />}</Field>
+      <Field label="Title">{(p) => <input {...p} className="input" maxLength={200} value={f.title} onChange={set('title')} />}</Field>
       <div className="grid2">
         <Field label="Category">{(p) => <select {...p} className="select" value={f.categoryId} onChange={set('categoryId')}><option value="">Unfiled</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Field>
         <Field label="Document date">{(p) => <input {...p} className="input" type="date" value={f.docDate} onChange={set('docDate')} />}</Field>
         <Field label="Type">{(p) => <input {...p} className="input" value={f.docType} onChange={set('docType')} />}</Field>
-        <Field label="From">{(p) => <input {...p} className="input" value={f.issuer} onChange={set('issuer')} />}</Field>
+        <Field label="From">{(p) => <input {...p} className="input" maxLength={120} value={f.issuer} onChange={set('issuer')} />}</Field>
       </div>
       <Field label="Tags" hint="Separate tags with commas.">{(p) => <input {...p} className="input" value={f.tags} onChange={set('tags')} />}</Field>
       <Field label="File name" hint="Save and rename rebuilds this from your workspace naming rule.">{(p) => <input {...p} className="input mono" value={f.filename} onChange={set('filename')} />}</Field>
