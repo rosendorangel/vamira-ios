@@ -20,3 +20,18 @@ Severity: S1 blocks safe use or launch, S2 harms a core task, S3 friction. Statu
 | VAM-014 | No way for a tester to report a problem from the app | STATUS, private beta blockers | Beta users | S2 | S | Product | Settings has a feedback action that reaches Ro | **Done (session 3)**: email link to hello@vamira.app |
 | VAM-015 | With a Gemini key set, search indexing sent document text to Google unmasked and even when a workspace had external AI off; questions and chat history were also unmasked | Found while drafting the privacy policy; `external-ai.test.ts` fails on `e681e80` | Anyone using Gemini | S1 | S | Full-stack | Nothing leaves the server when the switch is off; SSNs, cards and account numbers are masked everywhere | **Done (session 3)** |
 | VAM-016 | No way to delete an account and everything in it | Privacy policy draft | Beta users | S1 for beta | S | Full-stack | A person can delete their account; rows and files are gone | **Done (session 3)**: Settings, Delete account |
+
+### Added 2026-12-29 (session 4)
+
+| ID | Item | Evidence | Sev | Status |
+|---|---|---|---|---|
+| VAM-017 | A revised invoice (same sender and number, new total) could be filed as if it were unrelated | `server/test/versions.test.ts` | S2 | **Done**: held for review, both totals shown |
+| VAM-018 | A correction made while the document was being re-read brought the wrong value back | Independent code review; test "keeps a correction made while..." | S1 | **Done** |
+| VAM-019 | Corrected and unconfirmed dates looked as if they were read from the page | Independent design review | S1 | **Done**: marked "By you" or "Not confirmed" |
+| VAM-020 | Capture: no preview of page order or single-page retake before sending | Brief | S2 | Open |
+| VAM-021 | Timeouts and an expired session in the middle of a task not exercised end to end | Not run | S2 | Open |
+| VAM-022 | Unreadable scan: the full path from failure to a successful retake not exercised | Not run | S2 | Open |
+| VAM-023 | No measurement plan for a private beta | Brief | S3 | Open |
+| VAM-024 | Security findings from `npm audit` not reviewed | Not run | S2 | Open |
+| VAM-025 | An empty (0-byte) file is accepted and stored as a document that needs review | Found while testing uploads, 2026-12-29 | S3 | Open |
+| VAM-026 | Switching workspace on Scan drops pages not yet uploaded. The screen says to switch first, but nothing asks | Read in the code, 2026-12-29 | S2 | **Done**: pages and failed files wait in their own workspace, with a notice and "Move to" in the other |

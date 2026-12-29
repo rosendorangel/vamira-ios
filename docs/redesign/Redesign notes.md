@@ -66,3 +66,19 @@ Five seconds, one timeline, in `site/main.js`. The page's own markup is the last
 - On phones the invoice stays put and the filing step is left out.
 - With reduced motion, or without the script, the finished example shows straight away. If the script fails to load it appears after 2.5 seconds.
 - Easing `cubic-bezier(.2, .7, .2, 1)`. Everything else on the site moves for 180 ms or less, apart from the 300 ms workspace colour change.
+
+## Update, 2026-12-29: folder shelf
+
+The first screen is now an interactive shelf of eight folders. "Paper to proof" follows it and starts from the paper in the open folder.
+
+| Part | What it does |
+|---|---|
+| Shelf | Folders stand on a diagonal. The chosen one comes forward, its cover tips open and its paper rises. Movement takes 360 ms |
+| Index | Eight buttons with counts. This is the control for keyboards and screen readers |
+| Action | Names the open folder and its count, for example "Explore invoices, 2 papers" |
+| Story | 4.4 seconds from the folder's paper to the marked source. Skip, Replay and "Back to the folders" |
+| App | The same folder shapes, small, above the document list. Movement takes 160 ms |
+
+Drawn with CSS 3D transforms and SVG. No animation library, no new dependency and no outside assets were added.
+
+Pictures and two short recordings are in `captures/folders/`: the four website frames, the first screen before the change, and the app in light and dark, each for desktop and phone.

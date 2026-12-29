@@ -14,6 +14,7 @@ import { toVectorLiteral } from '../ai/embeddings.js';
 import { embedderFor, providerFor } from '../ai/access.js';
 import { buildFilename } from '../lib/naming.js';
 import { chunkPages } from '../search/chunk.js';
+import { otherVersions, invoiceNumber, totalOf } from '../lib/versions.js';
 
 const EXT: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic', 'image/webp': 'webp', 'text/plain': 'txt',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx' };
@@ -104,7 +105,7 @@ export async function processDocument(ctx: AppContext, documentId: string) {
     if (!deadlineUncertainty[i] && pg && blurryPages.includes(pg)) deadlineUncertainty[i] = `The photo of page ${pg} is blurry, so this date may be misread.`;
   }
   const unconfirmedDates = deadlineUncertainty.some(Boolean);
-  const needsReview = c.confidence < ctx.cfg.reviewThreshold || flagged || plainLen < 20 || lowOcr.length > 0 || unconfirmedDates || blurryPages.length > 0;
+  const unsure = c.confidence < ctx.cfg.reviewThreshold || flagged || plainLen < 20 || lowOcr.length > 0 || unconfirmedDates || blurryPages.length > 0;
   if (c.confidence < ctx.cfg.reviewThreshold) reasons.unshift(`Classification confidence ${Math.round(c.confidence * 100)}% is below the ${Math.round(ctx.cfg.reviewThreshold * 100)}% auto-file threshold`);
   const category = cats.find((x) => x.slug === c.category);
 
@@ -112,43 +113,67 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   let derivative: { key: string; data: Buffer } | null = null;
   if (pageImages.length) { derivative = { key: uuid(), data: await imagesToPdf(pageImages) }; await storage.put(derivative.key, derivative.data); }
 
-  // Reprocessing must never undo the user's corrections: keep every column, field, tag and deadline they set.
-  const userEdits = new Set((await db.query<{ changes: Record<string, unknown> }>(`SELECT changes FROM classification_history WHERE document_id=$1 AND actor='user'`, [documentId])).rows.flatMap((r) => Object.keys(r.changes)));
-  const keep = <T,>(key: string, current: T, ai: T) => (userEdits.has(key) ? current : ai);
-  const eff = {
-    title: keep('title', doc.title, c.title), docType: keep('docType', doc.doc_type, c.document_type), issuer: keep('issuer', doc.issuer, c.issuer),
-    docDate: keep('docDate', isoDate(doc.doc_date), c.document_date), categoryId: keep('category', doc.category_id, category?.id ?? null),
+  const ext = EXT[doc.mime_type] ?? 'bin';
+  /** Combines this reading with everything the user has settled. Reprocessing must never undo a correction, so this runs again, under a lock, right before saving. */
+  const settle = async (q: Db) => {
+    const now = (await q.query<any>('SELECT * FROM documents WHERE id=$1', [documentId])).rows[0] ?? doc;
+    const history = (await q.query<{ changes: any }>(`SELECT changes FROM classification_history WHERE document_id=$1 AND actor='user' ORDER BY created_at`, [documentId])).rows.map((r) => r.changes);
+    const userEdits = new Set(history.flatMap((h) => Object.keys(h)));
+    const keep = <T,>(key: string, current: T, ai: T) => (userEdits.has(key) ? current : ai);
+    const eff = {
+      title: keep('title', now.title, c.title), docType: keep('docType', now.doc_type, c.document_type), issuer: keep('issuer', now.issuer, c.issuer),
+      docDate: keep('docDate', isoDate(now.doc_date), c.document_date), categoryId: keep('category', now.category_id, category?.id ?? null),
+    };
+    const deadlines = (await q.query<{ kind: string; due_date: unknown; status: string; source: string }>('SELECT kind, due_date, status, source FROM deadlines WHERE document_id=$1', [documentId])).rows.map((r) => ({ ...r, key: `${r.kind}|${isoDate(r.due_date as any)}` }));
+    // Dates the user holds now, and the readings they moved away from.
+    const userDeadlines = new Set([...deadlines.filter((d) => d.source === 'user').map((d) => d.key), ...history.filter((h) => h.deadline?.from).map((h) => `${h.deadline.from.kind}|${h.deadline.from.date}`)]);
+    const priorStatus = new Map(deadlines.filter((d) => d.source !== 'user' && (d.status === 'done' || d.status === 'dismissed')).map((d) => [d.key, d.status]));
+    const userFields = (await q.query<{ key: string; value: string; evidence: string | null }>(`SELECT key, value, evidence FROM document_fields WHERE document_id=$1 AND source='user' ORDER BY key`, [documentId])).rows;
+    // A correction replaces the one reading it was made on. Other readings that share its label stay. No evidence at all (null) means every reading with that label was replaced.
+    const aiFields = c.fields.map((f) => ({ ...f, key: f.key.slice(0, 60), evidence: f.evidence?.slice(0, 300) ?? null }));
+    for (const u of userFields) {
+      const same = aiFields.filter((f) => f.key === u.key);
+      const drop = u.evidence === null ? same : [same.find((f) => (f.evidence ?? '') === u.evidence) ?? same[0]].filter(Boolean);
+      for (const f of drop) aiFields.splice(aiFields.indexOf(f), 1);
+    }
+    const header = `${eff.docType}. ${eff.issuer ?? ''}. ${eff.title}. ${c.summary}${userFields.length ? ` Corrected by the user: ${userFields.map((f) => `${f.key.replace(/_/g, ' ')} ${f.value}`).join('; ')}.` : ''}`;
+    const filename = userEdits.has('filename') ? now.filename : buildFilename(doc.naming_template, { date: eff.docDate, issuer: eff.issuer, type: eff.docType, description: eff.title }, ext);
+    // The same invoice number from the same sender with another total is a revision or a mistake. Only the user can say which.
+    const all = [...userFields, ...aiFields];
+    const revised = (await otherVersions(q, { workspaceId: doc.workspace_id, documentId, issuer: eff.issuer, number: invoiceNumber(all), total: totalOf(all) })).find((v) => v.kind === 'revised');
+    const heldFor = revised ? `Another document from this sender has the same invoice number but a different total (${revised.total}). Compare them before you file this one.` : null;
+    return { userEdits, eff, userDeadlines, priorStatus, aiFields, header, filename, needsReview: unsure || !!heldFor, reasons: heldFor ? [heldFor, ...reasons] : reasons };
   };
-  const userDeadlines = (await db.query<{ kind: string; due_date: unknown }>(`SELECT kind, due_date FROM deadlines WHERE document_id=$1 AND source='user'`, [documentId])).rows.map((r) => `${r.kind}|${isoDate(r.due_date as any)}`);
-  const priorStatus = new Map((await db.query<{ kind: string; due_date: unknown; status: string }>(`SELECT kind, due_date, status FROM deadlines WHERE document_id=$1 AND source<>'user'`, [documentId])).rows
-    .filter((r) => r.status === 'done' || r.status === 'dismissed').map((r) => [`${r.kind}|${isoDate(r.due_date as any)}`, r.status]));
-  const userFieldRows = (await db.query<{ key: string; value: string }>(`SELECT key, value FROM document_fields WHERE document_id=$1 AND source='user' ORDER BY key`, [documentId])).rows;
-  const userFieldKeys = new Set(userFieldRows.map((r) => r.key));
-  const header = `${eff.docType}. ${eff.issuer ?? ''}. ${eff.title}. ${c.summary}${userFieldRows.length ? ` Corrected by the user: ${userFieldRows.map((f) => `${f.key.replace(/_/g, ' ')} ${f.value}`).join('; ')}.` : ''}`;
+  const draft = await settle(db);
 
   // 5) Chunk + embed for hybrid search.
   const embedder = await embedderFor(ctx, doc.workspace_id);
   const chunks = chunkPages(pages);
-  const vectors = chunks.length ? await embedder.embed(chunks.map((ch) => `${eff.title}\n${ch.text}`)) : [];
-  const headerVec = (await embedder.embed([header]))[0];
+  const vectors = chunks.length ? await embedder.embed(chunks.map((ch) => `${draft.eff.title}\n${ch.text}`)) : [];
+  const headerVec = (await embedder.embed([draft.header]))[0];
 
-  const ext = EXT[doc.mime_type] ?? 'bin';
-  const filename = userEdits.has('filename') ? doc.filename : buildFilename(doc.naming_template, { date: eff.docDate, issuer: eff.issuer, type: eff.docType, description: eff.title }, ext);
   const oldDerivatives = (await db.query<{ storage_key: string }>(`SELECT storage_key FROM document_files WHERE document_id=$1 AND kind='derivative_pdf'`, [documentId])).rows;
 
+  let dropped = false, outdated = false;
   const saved = db.tx(async (t) => {
+    // Reading takes time. Check again that this document is still here, in the same workspace, and that someone still has access to it.
+    const live = (await t.query(`SELECT d.id FROM documents d WHERE d.id=$1 AND d.workspace_id=$2 AND d.deleted_at IS NULL
+      AND EXISTS (SELECT 1 FROM workspace_members m WHERE m.workspace_id=d.workspace_id) FOR UPDATE`, [documentId, doc.workspace_id])).rows[0];
+    if (!live) { dropped = true; return; }
+    const { userEdits, eff, userDeadlines, priorStatus, aiFields, header, filename, needsReview, reasons } = await settle(t);
+    outdated = header !== draft.header;
     for (const tbl of ['document_pages', 'chunks']) await t.query(`DELETE FROM ${tbl} WHERE document_id=$1`, [documentId]);
     await t.query(`DELETE FROM document_fields WHERE document_id=$1 AND source<>'user'`, [documentId]);
     await t.query(`DELETE FROM deadlines WHERE document_id=$1 AND source<>'user'`, [documentId]);
     if (!userEdits.has('tags')) await t.query(`DELETE FROM document_tags WHERE document_id=$1`, [documentId]);
     await t.query(`DELETE FROM document_files WHERE document_id=$1 AND kind='derivative_pdf'`, [documentId]);
     for (const p of pages) await t.query('INSERT INTO document_pages (document_id,page_no,text,ocr_engine,ocr_confidence,sharpness) VALUES ($1,$2,$3,$4,$5,$6)', [documentId, p.page, p.text, p.engine, p.confidence, p.sharpness ?? null]);
-    for (const f of c.fields.filter((x) => !userFieldKeys.has(x.key.slice(0, 60)))) await t.query('INSERT INTO document_fields (id,document_id,key,value,value_type,page_no,source,evidence) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-      [uuid(), documentId, f.key.slice(0, 60), f.value.slice(0, 500), f.type, f.page, f.source, f.evidence?.slice(0, 300) ?? null]);
+    for (const f of aiFields) await t.query('INSERT INTO document_fields (id,document_id,key,value,value_type,page_no,source,evidence) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [uuid(), documentId, f.key, f.value.slice(0, 500), f.type, f.page, f.source, f.evidence]);
     if (!userEdits.has('tags')) for (const tag of c.tags) await t.query('INSERT INTO document_tags (document_id,tag) VALUES ($1,$2) ON CONFLICT DO NOTHING', [documentId, tag.slice(0, 40)]);
     for (const [i, d] of c.deadlines.entries()) {
       const key = `${d.kind}|${d.date}`;
-      if (userDeadlines.includes(key)) continue;
+      if (userDeadlines.has(key)) continue;
       const uncertainty = deadlineUncertainty[i];
       await t.query('INSERT INTO deadlines (id,document_id,workspace_id,kind,due_date,description,page_no,source,status,uncertainty) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
         [uuid(), documentId, doc.workspace_id, d.kind, d.date, d.description.slice(0, 300), d.page, d.source, uncertainty ? 'unconfirmed' : priorStatus.get(key) ?? 'open', uncertainty]);
@@ -170,7 +195,10 @@ export async function processDocument(ctx: AppContext, documentId: string) {
   });
   // If the document was deleted while it was being read, don't leave its PDF behind on disk.
   try { await saved; } catch (e) { if (derivative) await storage.delete(derivative.key); throw e; }
+  if (dropped) { if (derivative) await storage.delete(derivative.key); return; }
   for (const o of oldDerivatives) await storage.delete(o.storage_key);
+  // Corrected while it was being read: index the corrected facts.
+  if (outdated) await refreshHeaderChunk(ctx, documentId);
 }
 
 /** Re-embed the document's summary chunk after a user correction, so search and answers use the corrected facts. */

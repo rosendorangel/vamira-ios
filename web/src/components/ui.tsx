@@ -53,9 +53,10 @@ export function Simulated({ show, label = 'Simulated AI' }: { show: boolean; lab
 
 const extOf = (d: Doc) => (d.filename ?? d.originalFilename).split('.').pop()?.slice(0, 4).toUpperCase() ?? 'DOC';
 
-export function DocRow({ d, to }: { d: Doc; to?: string }) {
+/** With `pick`, a click shows the document beside the list and a double click opens it. */
+export function DocRow({ d, to, pick, current, open }: { d: Doc; to?: string; pick?: string; current?: boolean; open?: () => void }) {
   return (
-    <Link to={to ?? `/documents/${d.id}`} className="list-row">
+    <Link to={pick ?? to ?? `/documents/${d.id}`} replace={!!pick} preventScrollReset data-doc={d.id} aria-current={current || undefined} onDoubleClick={open} className="list-row">
       <div className="doc-icon" aria-hidden="true">{extOf(d)}</div>
       <div className="row-main">
         <div className="row-title">{d.status === 'processing' ? d.originalFilename : d.title ?? d.originalFilename}</div>

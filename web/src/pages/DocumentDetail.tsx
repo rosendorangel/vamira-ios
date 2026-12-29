@@ -4,10 +4,14 @@ import { api, type ChatAnswer, type Doc, type SourceState } from '../api';
 import { isNotFound, useApp, usePoll, useResource } from '../state';
 import { Confidence, Field, Segmented, Simulated, StatusBadge, usePageTitle } from '../components/ui';
 import { Empty, ErrorState, SkeletonList, StaleNotice } from '../components/states';
-import { ConfirmDialog } from '../components/Dialog';
-import { DEADLINE_KINDS, fieldLabel, fmtDate, kindLabel, plural, provLabel, relTime, reviewReasons } from '../lib/format';
+import { ConfirmDialog, Dialog } from '../components/Dialog';
+import { findQuote, sourceOf, standing } from '../lib/source';
+import { placeIn } from '../lib/place';
+import { DEADLINE_KINDS, fieldLabel, fieldValue, fmtDate, kindLabel, plural, provLabel, relTime, reviewReasons } from '../lib/format';
 import { AnswerBody } from './Assistant';
 import { I } from '../icons';
+
+type ShowPage = (page: number, quote?: string | null, check?: boolean) => void;
 
 /** Keyed by document, so opening a related document starts clean instead of inheriting the last one's tab and edits. */
 export default function DocumentDetail() {
@@ -37,7 +41,10 @@ function Detail({ id }: { id: string }) {
   const [reviewing, setReviewing] = useState(false);
   useEffect(() => { if (doc?.status === 'needs_review') setReviewing(true); }, [doc?.status]);
 
-  const back = <Link to="/documents" className="btn ghost sm back"><I.left width={14} aria-hidden="true" />Documents</Link>;
+  // Back to the same folder, row and height in the library.
+  const [library] = useState(() => `/documents${placeIn(ws!.id)?.search ?? ''}`);
+  const [sheet, setSheet] = useState(false);
+  const back = <Link to={library} state={{ back: true }} className="btn ghost sm back"><I.left width={14} aria-hidden="true" />Documents</Link>;
   if (!d) return (
     <div className="page wide">{back}
       {isNotFound(error) ? <div className="card"><h1 className="sr-only">Document not found</h1><Empty icon="docs" title="This document isn't here" action={<Link className="btn primary" to="/documents">Go to Documents</Link>}>It may have been deleted, or it belongs to another workspace. You are in {ws!.name}.</Empty></div>
@@ -51,7 +58,7 @@ function Detail({ id }: { id: string }) {
     try { await fn(); toast(msg); await load(); return true; } catch (e: any) { toast(`Not done. ${e.message}`); return false; } finally { setBusy(false); }
   }
   // Every call makes a new history state, so asking for the same page again still brings it into view.
-  const showPage = (p: number, quote?: string | null) => nav(`?page=${p}`, { replace: true, preventScrollReset: true, state: { quote: quote ?? null } satisfies SourceState });
+  const showPage: ShowPage = (p, quote, check) => nav(`?page=${p}`, { replace: true, preventScrollReset: true, state: { quote: quote ?? null, check } satisfies SourceState });
   const backToAnswer = source?.from === 'assistant' && chat.turns.length ? () => nav('/assistant')
     : source?.from === 'document' ? () => { const el = document.querySelector<HTMLElement>(`[data-src="${chat.lastSource.current}"]`); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'center' }); } : undefined;
   const startEdit = () => { setEditing(true); requestAnimationFrame(() => { details.current?.scrollIntoView({ block: 'start' }); details.current?.querySelector('input')?.focus({ preventScroll: true }); }); };
@@ -85,6 +92,7 @@ function Detail({ id }: { id: string }) {
               <button className="btn" disabled={busy} onClick={() => act(() => api.post(`${base}/reprocess`), 'Processing restarted')}><I.refresh width={14} aria-hidden="true" />Try again</button></div>
           )}
           {/* One decision at a time: settle the date, then file. */}
+          <Compare d={d} />
           {unconfirmed && dates}
           {doc.status === 'needs_review' && !doc.deletedAt && (
             <div className="review-banner">
@@ -96,7 +104,7 @@ function Detail({ id }: { id: string }) {
           {doc.flags?.injection_suspected && <div className="danger-banner"><I.shield width={15} style={{ verticalAlign: -3 }} aria-hidden="true" /> <b>Embedded instructions detected.</b> <span>Text in this document tries to instruct an AI. Vamira treats it as plain content and never acts on it.</span></div>}
         </div>
 
-        <Viewer d={d} base={base} page={page} source={source} onBack={backToAnswer} />
+        <Viewer d={d} base={base} page={page} source={source} onBack={backToAnswer} onFields={d.fields.length ? () => setSheet(true) : undefined} />
 
         <div className="detail-rest stack">
           {doc.summary && <section className="card card-pad"><h2 className="section-title">Summary <span className="prov inferred end">AI-written</span></h2><div>{doc.summary}</div>{(d.pages.some((p: any) => p.blurry) || unconfirmed) && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> This summary may repeat a misread number or an unconfirmed date. Trust the checks above and the original.</div>}</section>}
@@ -105,21 +113,11 @@ function Detail({ id }: { id: string }) {
 
           {doc.status !== 'processing' && <div ref={details} className="scroll-target"><DetailsForm d={d} cats={cats} base={base} onSaved={load} edit={editing} setEdit={setEditing} /></div>}
 
-          {d.fields.length > 0 && (
-            <section className="card card-pad">
-              <h2 className="section-title">Extracted information</h2>
-              <dl className="kv fields">
-                {d.fields.map((f: any) => (
-                  <FieldRow key={f.id} f={f} blurry={(f.value_type === 'amount' || f.value_type === 'date') && f.source !== 'user' && d.pages.some((p: any) => p.blurry && (p.page_no === f.page_no || (!f.page_no && d.pages.length === 1)))} onPage={showPage} />
-                ))}
-              </dl>
-              <div className="hint legend"><span><span className="prov extracted">read</span> written in the document</span><span><span className="prov inferred">worked out</span> Vamira's interpretation, please check it</span>{d.fields.some((f: any) => f.source === 'user') && <span><span className="prov user">by you</span> your correction</span>}</div>
-            </section>
-          )}
+          {d.fields.length > 0 && <Fields d={d} base={base} onPage={showPage} onSaved={load} />}
 
           <DocChat wsId={ws!.id} docId={doc.id} disabled={doc.status === 'processing'} />
 
-          {d.possibleDuplicates.length > 0 && <section className="card card-pad"><h2 className="section-title">Possible duplicates</h2>{d.possibleDuplicates.map((r: any) => <div key={r.id} className="link-row"><Link className="link" to={`/documents/${r.id}`}>{r.title}</Link></div>)}</section>}
+          {d.possibleDuplicates.length > 0 && <section className="card card-pad"><h2 className="section-title">Possible duplicates</h2>{d.possibleDuplicates.map((r: any) => <div key={r.id} className="row between link-row"><Link className="link" to={`/documents/${r.id}`}>{r.title}</Link><span className="faint nowrap num">{r.total}</span></div>)}</section>}
           {d.related.length > 0 && <section className="card card-pad"><h2 className="section-title">More from {doc.issuer}</h2>{d.related.map((r: any) => <div key={r.id} className="row between link-row"><Link className="link" to={`/documents/${r.id}`}>{r.title}</Link><span className="faint nowrap">{r.doc_date ? fmtDate(r.doc_date) : ''}</span></div>)}</section>}
 
           <section className="card card-pad">
@@ -140,22 +138,89 @@ function Detail({ id }: { id: string }) {
           </div>
         </div>
       </div>
+      {sheet && <FieldSheet d={d} onPage={showPage} onClose={() => setSheet(false)} />}
       {ask === 'trash' && <ConfirmDialog title="Move to Trash?" action="Move to Trash" onClose={() => setAsk(null)} body={<><b>{title}</b> leaves your library and its deadlines leave your tasks. You can restore it from Trash.</>}
-        onConfirm={async () => { try { await api.del(base); toast('Moved to Trash'); nav('/documents'); } catch (e: any) { setAsk(null); toast(`Not moved. ${e.message}`); } }} />}
+        onConfirm={async () => { try { await api.del(base); toast('Moved to Trash'); nav(library, { state: { back: true } }); } catch (e: any) { setAsk(null); toast(`Not moved. ${e.message}`); } }} />}
       {ask === 'delete' && <ConfirmDialog title="Delete permanently?" action="Delete permanently" typed="DELETE" onClose={() => setAsk(null)} body={<>This deletes the original of <b>{title}</b> and everything Vamira read from it. It cannot be undone.</>}
         onConfirm={async () => { try { await api.del(`${base}?permanent=1`, { confirm: 'DELETE' }); toast('Permanently deleted'); nav('/documents?trash=1'); } catch (e: any) { setAsk(null); toast(`Not deleted. ${e.message}`); } }} />}
     </div>
   );
 }
 
-function FieldRow({ f, blurry, onPage }: { f: any; blurry: boolean; onPage: (p: number, quote?: string | null) => void }) {
-  const value = f.value_type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(f.value) ? fmtDate(f.value) : f.value;
-  return <div className="kv-row">
-    <dt className="k">{fieldLabel(f.key)}</dt>
-    <dd title={f.evidence ?? ''}><span className="break">{value}</span> {f.page_no ? <PageRef n={f.page_no} onPage={(n) => onPage(n, f.evidence)} /> : null}
-      {blurry && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> Blurry photo, check the image</div>}</dd>
-    <dd className="kv-prov"><span className={`prov ${f.source}`}>{provLabel(f.source)}</span></dd>
-  </div>;
+/** Every value Vamira read, each with the way to its source and a way to correct it. */
+function Fields({ d, base, onPage, onSaved }: { d: any; base: string; onPage: ShowPage; onSaved: () => Promise<void> | void }) {
+  const { ws, toast } = useApp();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  /** A corrected date can leave its reminder behind. The reminder only moves when the user says so. */
+  const [behind, setBehind] = useState<{ id: string; from: string; to: string } | null>(null);
+  const root = useRef<HTMLElement>(null);
+  /** Closing the editor puts focus back on the button that opened it. A saved value is a new row, so the button is found by its label. */
+  const close = (key: string) => { setEditing(null); requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-correct="${CSS.escape(key)}"]`)?.focus()); };
+  const isDate = (f: any) => f.value_type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(f.value);
+  const blurry = (f: any) => (f.value_type === 'amount' || f.value_type === 'date') && f.source !== 'user' && d.pages.some((p: any) => p.blurry && (p.page_no === f.page_no || (!f.page_no && d.pages.length === 1)));
+  async function save(e: React.FormEvent, f: any) {
+    e.preventDefault(); setBusy(true); setErr('');
+    try {
+      await api.patch(base, { fields: [{ id: f.id, key: f.key, value: value.trim(), type: f.value_type, page: f.page_no }] });
+      const reminder = isDate(f) && value !== f.value && d.deadlines.find((x: any) => x.due_date === f.value && (x.status === 'open' || x.status === 'unconfirmed'));
+      setBehind(reminder ? { id: reminder.id, from: f.value, to: value } : null);
+      toast('Corrected. Vamira keeps your value if it reads this document again.'); await onSaved(); close(f.key);
+    } catch (x: any) { setErr(`Not saved. ${x.message}`); } finally { setBusy(false); }
+  }
+  async function move() {
+    setBusy(true);
+    try { await api.patch(`/api/workspaces/${ws!.id}/deadlines/${behind!.id}`, { dueDate: behind!.to, status: 'open' }); toast(`Reminder moved to ${fmtDate(behind!.to)}`); setBehind(null); await onSaved(); } catch (x: any) { toast(`Not moved. ${x.message}`); } finally { setBusy(false); }
+  }
+  return (
+    <section className="card card-pad" ref={root}>
+      <h2 className="section-title">Extracted information</h2>
+      {behind && <div className="notice warn" role="status"><I.clock width={16} aria-hidden="true" /><span>The reminder still says {fmtDate(behind.from)}.</span><button className="btn sm" disabled={busy} onClick={move}>Move it to {fmtDate(behind.to)}</button><button className="btn ghost sm" onClick={() => setBehind(null)}>Keep it</button></div>}
+      <dl className="kv fields">
+        {d.fields.map((f: any) => {
+          const at = sourceOf(f, d.pages), label = fieldLabel(f.key);
+          if (editing === f.id) return <div className="kv-row editing" key={f.id}><dt className="k"><label htmlFor={`f-${f.id}`}>{label}</label></dt><dd>
+            <form onSubmit={(e) => save(e, f)} onKeyDown={(e) => { if (e.key === 'Escape') close(f.key); }}>
+              <input id={`f-${f.id}`} className="input" autoFocus required maxLength={500} type={isDate(f) ? 'date' : 'text'} value={value} onChange={(e) => setValue(e.target.value)} />
+              {err && <p className="error-text" role="alert">{err}</p>}
+              <div className="row"><button className="btn primary sm" disabled={busy || !value.trim() || value.trim() === f.value}>Save</button><button type="button" className="btn ghost sm" onClick={() => close(f.key)}>Cancel</button></div>
+            </form></dd></div>;
+          return <div className="kv-row" key={f.id}>
+            <dt className="k">{label}</dt>
+            <dd><span className="break">{fieldValue(f)}</span> {at.quote ? <PageRef n={at.page} onPage={() => onPage(at.page, at.quote)} /> : <button type="button" className="cite check" onClick={() => onPage(at.page, null, true)} aria-label={`Check ${label} on the original`}>Check original</button>}
+              {standing(f, d.deadlines) === 'Not confirmed' && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> Not confirmed</div>}
+              {f.source === 'user' && at.quote && <div className="hint">Page {at.page} says <q>{at.quote}</q></div>}
+              {blurry(f) && <div className="field-warn"><I.alert width={13} aria-hidden="true" /> Blurry photo, check the image</div>}</dd>
+            <dd className="kv-prov"><span className={`prov ${f.source}`}>{provLabel(f.source)}</span>{!d.document.deletedAt && d.document.status !== 'processing' && <button type="button" className="btn ghost sm" data-correct={f.key} aria-label={`Correct ${label}`} onClick={() => { setEditing(f.id); setValue(f.value); setErr(''); }}>Correct</button>}</dd>
+          </div>;
+        })}
+      </dl>
+      <div className="hint legend"><span><span className="prov extracted">read</span> written in the document</span><span><span className="prov inferred">worked out</span> Vamira's interpretation, please check it</span>{d.fields.some((f: any) => f.source === 'user') && <span><span className="prov user">by you</span> your correction</span>}</div>
+    </section>
+  );
+}
+
+/** On a phone the page fills the screen, and the values open over it. Choosing one closes the sheet on the page it came from. */
+function FieldSheet({ d, onPage, onClose }: { d: any; onPage: ShowPage; onClose: () => void }) {
+  return <Dialog title="Found in this document" sheet onClose={onClose}><ul className="proof-fields in-sheet">{d.fields.map((f: any) => {
+    const at = sourceOf(f, d.pages), how = standing(f, d.deadlines);
+    return <li key={f.id}><button type="button" className="field-pick" onClick={() => { onClose(); onPage(at.page, at.quote, !at.quote); }}><span className="k">{fieldLabel(f.key)}</span><span className="v">{fieldValue(f)}{how && <small className={how === 'Not confirmed' ? 'warn' : ''}>{how}{at.quote && `. Page ${at.page} says “${at.quote}”`}</small>}</span><span className="where">{at.quote ? `p.${at.page}` : 'Check original'}</span></button></li>;
+  })}</ul></Dialog>;
+}
+
+/** The same invoice number with another total. Both amounts are shown and neither document is changed. */
+function Compare({ d }: { d: any }) {
+  const other = d.possibleDuplicates.find((x: any) => x.kind === 'revised');
+  if (!other) return null;
+  return (
+    <section className="review-banner" aria-label="Compare totals">
+      <h2 className="banner-title">Same invoice number, different total</h2>
+      <p>Invoice {other.number} is in this workspace twice. Check which one is right. Vamira hasn't changed either.</p>
+      <dl className="compare"><div><dt>This document</dt><dd className="num">{d.total}</dd></div><div><dt><Link className="link" to={`/documents/${other.id}`}>{other.title}</Link></dt><dd className="num">{other.total}</dd></div></dl>
+    </section>
+  );
 }
 
 function PageRef({ n, onPage }: { n: number; onPage: (p: number) => void }) {
@@ -168,14 +233,7 @@ function MarkedText({ text, quote, at }: { text: string; quote?: string | null; 
   if (!hit) return <>{text}</>;
   return <>{text.slice(0, hit[0])}<mark ref={at} className="source-mark">{text.slice(hit[0], hit[1])}</mark>{text.slice(hit[1])}</>;
 }
-function findQuote(text: string, quote?: string | null): [number, number] | null {
-  const words = quote?.trim().split(/\s+/).filter(Boolean);
-  if (!words?.length) return null;
-  const m = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'i').exec(text);
-  return m && [m.index, m.index + m[0].length];
-}
-
-function Viewer({ d, base, page, source, onBack }: { d: any; base: string; page: number; source: SourceState | null; onBack?: () => void }) {
+function Viewer({ d, base, page, source, onBack, onFields }: { d: any; base: string; page: number; source: SourceState | null; onBack?: () => void; onFields?: () => void }) {
   const files = d.files as any[];
   const originals = files.filter((f) => f.kind === 'original' || f.kind === 'original_page');
   const derivative = files.find((f) => f.kind === 'derivative_pdf');
@@ -193,18 +251,21 @@ function Viewer({ d, base, page, source, onBack }: { d: any; base: string; page:
     if (tab === 'text' && mark.current) mark.current.scrollIntoView({ block: 'center' });
     else refs.current[page]?.scrollIntoView({ block: 'start' });
   }, [page, tab, source, d.pages.length]);
+  // No exact words to point at: open the original itself, never a highlight that was made up.
+  useEffect(() => { if (source?.check && (isImg || isPdf)) setTab('original'); }, [source, isImg, isPdf]);
   const url = (f: any, dl = false) => `${base}/files/${f.id}${dl ? '?download=1' : ''}`;
   return (
     <section className="card viewer" aria-label="Document pages">
       <div className="viewer-bar">
         {tabs.length > 1 ? <Segmented label="Show" value={tab} options={tabs} onChange={setTab} /> : <span className="muted">Text</span>}
         <span className="spacer" />
+        {onFields && <button type="button" className="btn sm primary sheet-open" aria-haspopup="dialog" onClick={onFields}>Values found ({d.fields.length})</button>}
         {originals.length === 1 && <a className="btn sm" href={url(originals[0], true)} aria-label="Download original"><I.download width={14} aria-hidden="true" />Download</a>}
         {derivative && <a className="btn sm" href={url(derivative, true)}><I.download width={14} aria-hidden="true" />{originals.length === 1 ? 'PDF' : 'Download PDF'}</a>}
       </div>
       {page > 0 && d.pages.length > 0 && (
         <div className={`source-strip ${cited ? '' : 'missing'}`} role="status">
-          {cited ? <><span className="cite" aria-hidden="true">p.{page}</span><span className="source-words">{found ? <><span className="sr-only">Page {page} says: </span><q>{source!.quote}</q></> : <>Showing page {page}</>}</span></>
+          {cited ? <><span className="cite" aria-hidden="true">p.{page}</span><span className="source-words">{found ? <><span className="sr-only">Page {page} says: </span><q>{source!.quote}</q></> : source?.check ? <>Check this value on page {page}. Vamira can't point to the exact words.</> : <>Showing page {page}</>}</span></>
             : <><I.alert width={16} aria-hidden="true" /><span className="source-words">Page {page} isn't in this document any more. It may have been read again since. The original is below.</span></>}
           {found && tab !== 'text' && <button className="btn sm" onClick={() => setTab('text')}>Show the words</button>}
           {onBack && <button className="btn sm" onClick={onBack}>Back to the answer</button>}

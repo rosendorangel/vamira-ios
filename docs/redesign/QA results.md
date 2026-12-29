@@ -57,3 +57,41 @@ Lighthouse was measured on a local server. The published site's figures will dif
     npx serve site                                               # website
 
 The signature interaction is the first screen of the website: watch it, then press "Page 2".
+
+## 2026-12-29: folder shelf, Inbox and field review
+
+Measured on the owner's PC against local copies with made-up papers. The WebKit used here is not Safari on a real device.
+
+| Check | Result |
+|---|---|
+| Server tests | 97 of 97 passed. 15 are new |
+| Type checks and web build | Passed |
+| Website: story, skip, replay, keyboard, reduced motion, no script, 200% zoom, links, axe | Chromium 24 of 24, WebKit 24 of 24, Firefox 24 of 24 (its no-script check was run separately) |
+| Website: 8 folders at 9 sizes, 320 to 1920 px | First two values readable at every size, no sideways scroll, no errors |
+| App: folders, corrections, return to place, Inbox, at 1440 px, phone and 200% zoom | Chromium 23 of 23, WebKit 23 of 23, Firefox 24 of 24 |
+| App: sideways scroll at 8 widths, axe on 5 pages in light, dark, desktop and phone, return to place | 40 of 40 |
+| Lighthouse, website, local | 100 in performance, accessibility, best practices and SEO on phone and desktop. LCP 1.1 s and 0.3 s, CLS 0 |
+
+**Known and accepted:** on small screens some decorative folder tabs shorten long names. The list beside or below them has the full names.
+
+**Not run:** a real iPhone, a screen reader, live Gemini, a real Postgres server, timeouts and an expired session during a task, a separate motion review, a full security review.
+
+Pictures and recordings: `captures/folders/`.
+
+## 2026-12-29: design addendum 01
+
+| Check | Result |
+|---|---|
+| Failed upload, lost reply, retry, reading, filed, uncertain date, delayed search across a switch, 200% text, at 390, 768 and 1440 px, dark and reduced motion | Chromium 115 of 115, WebKit 46 of 46, Firefox 46 of 46 (390 and 1440 px in the last two) |
+| After a switch, no document from the other workspace on screen, checked by document ID | Passed in all three |
+| axe on failure, several files and review, light and dark, desktop and phone | 12 of 12 |
+| Existing app flows, widths and axe | 49 of 49 |
+| Website: story, keyboard, back to folder, reduced motion, no script, zoom, axe | Chromium and WebKit 24 of 24, Firefox 23 of 23 plus the no-script check |
+
+**Not run:** a real iPhone, a screen reader, and an independent design or motion review of this addendum. Before and after pictures and a recording: `captures/addendum 01/`.
+
+## 2026-12-29: finger slide and waiting pages
+
+Chromium only. Touch at 390 px: slide both ways, slide back to cancel, flick, tap, keyboard. Mouse drag at 320, 768 (dark) and 1440 px (reduced motion). Pages waiting, moved, failed, retried, and a switch during a slow upload. No sideways scroll, no console errors. All passed.
+
+**Not run:** a real iPhone, Safari and Firefox.

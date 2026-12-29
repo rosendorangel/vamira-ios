@@ -33,13 +33,20 @@ export const kindLabel = (k: string) => DEADLINE_KINDS.find(([v]) => v === k)?.[
 /** "account_number" becomes "Account number". */
 export const fieldLabel = (key: string) => { const s = key.replace(/_/g, ' '); return s[0].toUpperCase() + s.slice(1); };
 
+/** A value as people read it: dates in words, everything else as written. */
+export const fieldValue = (f: { value: string; value_type: string }) => (f.value_type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(f.value) ? fmtDate(f.value) : f.value);
+
 /** Review reasons in plain words. The date reason is left out: the date panel already asks that question. */
 export const reviewReasons = (reasons: string[]) => reasons.filter((r) => !r.startsWith('Confirm the date')).map((r) => {
   const m = /^Classification confidence (\d+)%/.exec(r);
   if (m) return `Vamira is only ${m[1]}% sure what this is. Check the type and category.`;
+  if (r.startsWith('Issuer name is an interpretation')) return "The sender's name isn't written in exactly these words. Check who it's from.";
   const hard = /^Low OCR confidence on page\(s\) (.+)$/.exec(r);
   return hard ? `The words on page ${hard[1]} were hard to read. Check them against the original.` : r;
 });
+
+/** The question behind a date that can be read more than one way. */
+export const dateReasons = (reasons: string[]) => reasons.filter((r) => r.startsWith('Confirm the date: ')).map((r) => `Date not confirmed. ${r.slice(18)}`);
 
 const ACTIONS: Record<string, string> = {
   'document.upload': 'Uploaded a document', 'document.update': 'Edited document details', 'document.approve': 'Approved a document',

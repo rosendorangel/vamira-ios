@@ -1,29 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { FilingMany, FilingOne, Uploading, type Sent } from '../components/Filing';
 import { PageHead } from '../components/ui';
+import { captureIn, moveCapture, setCapture, useCaptures, waiting, type Page } from '../lib/capture';
 import { plural } from '../lib/format';
 import { api, ApiError } from '../api';
 import { useApp } from '../state';
 import { I } from '../icons';
 
-interface Page { id: string; blob: Blob; url: string; name: string }
-
 export default function Scan() {
-  const { ws, toast } = useApp();
-  const nav = useNavigate();
+  const { ws, workspaces } = useApp();
+  const captures = useCaptures();
+  const { pages, busy, err, draft, sent } = captures.get(ws!.id) ?? captureIn(ws!.id);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [camera, setCamera] = useState<'off' | 'on' | 'unavailable'>('off');
-  const [pages, setPages] = useState<Page[]>([]);
-  const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const [ready, setReady] = useState(false);
-  const [err, setErr] = useState('');
+  /** The one place progress is announced. */
+  const [said, setSaid] = useState('');
+  const startRef = useRef<HTMLButtonElement>(null), retryRef = useRef<HTMLButtonElement>(null), panel = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (err) retryRef.current?.focus(); }, [err]);
+  useEffect(() => { if (busy) panel.current?.focus({ preventScroll: true }); }, [busy]);
 
-  useEffect(() => () => { streamRef.current?.getTracks().forEach((t) => t.stop()); pages.forEach((p) => URL.revokeObjectURL(p.url)); }, []); // eslint-disable-line
+  useEffect(() => () => { streamRef.current?.getTracks().forEach((t) => t.stop()); setCapture(ws!.id, { sent: null }); }, []); // eslint-disable-line
 
   async function startCamera() {
     try {
@@ -51,43 +53,44 @@ export default function Scan() {
     addPages([new File([blob], `page-${pages.length + 1}.jpg`, { type: 'image/jpeg' })]);
   }
 
+  const setPages = (f: (p: Page[]) => Page[]) => setCapture(ws!.id, (c) => ({ pages: f(c.pages) }));
   const addPages = (files: File[]) => setPages((p) => [...p, ...files.map((f) => ({ id: crypto.randomUUID(), blob: f, url: URL.createObjectURL(f), name: f.name }))]);
   const move = (i: number, d: number) => setPages((p) => { const n = [...p]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x); return n; });
   const remove = (i: number) => setPages((p) => { URL.revokeObjectURL(p[i].url); return p.filter((_, j) => j !== i); });
 
-  const fail = (e: any) => setErr(`Nothing was added. ${e instanceof ApiError ? e.message : "Vamira can't reach your server."}`);
-
-  async function save() {
-    setBusy(true); setErr('');
-    try {
-      const fd = new FormData();
-      pages.forEach((p, i) => fd.append('files', p.blob, `page-${i + 1}-${p.name}`));
-      fd.append('combine', 'true');
-      const r = await api.post(`/api/workspaces/${ws!.id}/documents`, fd);
-      stopCamera();
-      toast(r.documents[0].duplicate ? 'You already have this document. Opening it.' : 'Scan saved. Vamira is reading and filing it.');
-      nav(`/documents/${r.documents[0].id}`);
-    } catch (e: any) { fail(e); } finally { setBusy(false); }
-  }
-
-  async function uploadFiles(files: File[]) {
+  /** Sends the files and keeps them until the server has answered. Sending the same files again never makes a second copy: the server knows them. */
+  async function send(files: File[], combine: boolean) {
     if (!files.length || busy) return;
-    setBusy(true); setErr('');
+    const id = ws!.id; // the answer belongs here, even if the person has moved on by then
+    stopCamera(); setCapture(id, { busy: true, err: '', draft: { files, combine } }); setSaid('Uploading.');
     try {
       const fd = new FormData();
       files.forEach((f) => fd.append('files', f, f.name));
-      const r = await api.post(`/api/workspaces/${ws!.id}/documents`, fd);
-      const known = r.documents.filter((d: { duplicate: boolean }) => d.duplicate).length, fresh = r.documents.length - known;
-      toast(!fresh ? (known === 1 ? 'You already have this document. Opening it.' : `You already have all ${known} of these. Nothing was added twice.`)
-        : `${plural(fresh, 'file')} uploaded. Vamira is reading ${fresh === 1 ? 'it' : 'them'} now.${known ? ` ${known} you already had ${known === 1 ? 'was' : 'were'} skipped.` : ''}`);
-      nav(r.documents.length === 1 ? `/documents/${r.documents[0].id}` : '/documents');
-    } catch (e: any) { fail(e); } finally { setBusy(false); }
+      if (combine) fd.append('combine', 'true');
+      const r = await api.post<{ documents: Sent[] }>(`/api/workspaces/${id}/documents`, fd);
+      if (combine) pages.forEach((p) => URL.revokeObjectURL(p.url));
+      setCapture(id, { busy: false, draft: null, sent: r.documents, ...(combine ? { pages: [] } : {}) });
+    } catch (e: any) { setSaid(''); setCapture(id, { busy: false, err: e instanceof ApiError ? e.message : "Vamira can't reach your server." }); }
   }
+  const save = () => send(pages.map((p, i) => new File([p.blob], `page-${i + 1}-${p.name}`, { type: p.blob.type })), true);
+  const uploadFiles = (files: File[]) => send(files, false);
+  const more = () => { setCapture(ws!.id, { sent: null }); setSaid(''); requestAnimationFrame(() => startRef.current?.focus()); };
 
   return (
     <div className="page narrow">
-      <PageHead title="Scan" sub={<>Vamira reads it, names it and files it in <b>{ws!.name}</b>. Your original is kept untouched.</>} />
-      {err && <div className="notice danger" role="alert"><I.alert width={16} aria-hidden="true" /><span>{err}{pages.length > 0 && ' Your pages are still here.'}</span></div>}
+      <PageHead title="Scan" sub="Vamira reads it, names it and files it. Your original is kept untouched." />
+      <p className="destination"><span className={`ws-dot ${ws!.kind === 'business' ? 'business' : ''}`} aria-hidden="true" /><span>Goes to <b>{ws!.name}</b>{ws!.name.toLowerCase() !== ws!.kind && ` (${ws!.kind === 'personal' ? 'Personal' : 'Business'})`}. To use another workspace, switch before you add pages.</span></p>
+      {!busy && workspaces.filter((w) => w.id !== ws!.id).map((w) => {
+        const { pages: p, files: f } = waiting(captures.get(w.id));
+        const what = [p && plural(p, 'page'), f && plural(f, 'file')].filter(Boolean).join(' and ');
+        return what && <div key={w.id} className="notice" role="status"><I.layers width={16} aria-hidden="true" /><span>{what} not uploaded yet. Still waiting in <b>{w.name}</b>.</span><button type="button" className="btn sm" onClick={() => moveCapture(w.id, ws!.id)}>Move to {ws!.name}</button></div>;
+      })}
+      <p className="sr-only" role="status">{said}</p>
+      {err && draft && <div className="notice danger" role="alert"><I.alert width={16} aria-hidden="true" /><span>Upload didn't finish. {err} {draft.combine ? 'Your pages are still here, in order.' : draft.files.length === 1 ? `${draft.files[0].name} is still here.` : `Your ${draft.files.length} files are still here.`}</span><button ref={retryRef} type="button" className="btn sm" onClick={() => (draft.combine ? save() : uploadFiles(draft.files))}>Try again</button></div>}
+      {(busy || sent) && <div ref={panel} tabIndex={-1} className="filing-panel">
+        {busy || !sent ? <Uploading count={draft?.files.length ?? 1} /> : sent.length === 1 ? <FilingOne wsId={ws!.id} sent={sent[0]} say={setSaid} onMore={more} /> : <FilingMany wsId={ws!.id} sent={sent} say={setSaid} onMore={more} />}
+      </div>}
+      {!busy && !sent && <>
 
       <div className="card card-pad">
         {camera === 'on' ? (
@@ -101,7 +104,7 @@ export default function Scan() {
           </>
         ) : (
           <div className="scan-start">
-            <button className="btn primary" onClick={startCamera}><I.camera width={16} aria-hidden="true" />Open camera</button>
+            <button ref={startRef} className="btn primary" onClick={startCamera}><I.camera width={16} aria-hidden="true" />Open camera</button>
             <button className="btn" onClick={() => photoRef.current?.click()}><I.plus width={16} aria-hidden="true" />Choose photos</button>
             <p className="hint" role="status">{camera === 'unavailable' ? "Vamira can't use the camera here. Allow camera access in your browser, or choose photos instead." : 'Several pages become one document.'}</p>
           </div>
@@ -126,21 +129,22 @@ export default function Scan() {
             </div>
             <div className="row between wrap">
               <span className="hint">Vamira also makes one PDF from these pages.</span>
-              <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : `Save ${pages.length}-page document`}</button>
+              <button className="btn primary" onClick={save}>{`Save ${pages.length}-page document`}</button>
             </div>
           </div>
         )}
       </div>
 
       <h2 className="section-title section-gap">Or upload files</h2>
-      <button type="button" className={`dropzone ${over ? 'over' : ''}`} onClick={() => fileRef.current?.click()} aria-disabled={busy} aria-describedby="upload-hint"
+      <button type="button" className={`dropzone ${over ? 'over' : ''}`} onClick={() => fileRef.current?.click()} aria-describedby="upload-hint"
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); void uploadFiles([...e.dataTransfer.files]); }}>
         <I.upload width={22} height={22} aria-hidden="true" />
-        <span className="dropzone-title" role="status">{busy && !pages.length ? 'Uploading…' : <><span className="desktop-only">Drop files here or browse</span><span className="mobile-only">Choose files</span></>}</span>
+        <span className="dropzone-title"><span className="desktop-only">Drop files here or browse</span><span className="mobile-only">Choose files</span></span>
       </button>
       <p className="hint" id="upload-hint">PDF, JPEG, PNG, HEIC, WEBP, DOCX, XLSX or TXT. Each file becomes its own document. Vamira reads the first 60 pages of a scanned PDF.</p>
       <input ref={fileRef} type="file" multiple hidden accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.docx,.xlsx,.txt,.csv,.md" onChange={(e) => { void uploadFiles([...(e.target.files ?? [])]); e.target.value = ''; }} />
+      </>}
     </div>
   );
 }
