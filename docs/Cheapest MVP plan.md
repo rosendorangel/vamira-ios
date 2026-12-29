@@ -6,7 +6,7 @@ Decided 2026-12-12: get to a working MVP at the lowest cost, then build from the
 |---|---|---|---|
 | Server and database | Your own computer with Docker Desktop | $0 | Railway Hobby, about $5 to $8 a month, at launch |
 | Phone access | Tailscale (free personal plan), https on your own devices | $0 | Same, or a public domain at launch |
-| iPhone app | The web app added to the Home Screen from Safari | $0 | Native TestFlight app: Apple Developer Program $99 a year; Codemagic gives 500 free Mac build minutes a month |
+| iPhone app | The web app added to the Home Screen from Safari | $0 | Native TestFlight app: Apple Developer Program $99 a year; Codemagic gives 250 free Mac build minutes a month |
 | AI for filing and chat | Gemini 3.5 Flash-Lite, 3.8 Flash as overload fallback | $0 on the free tier with sample documents | About $0.15 to $1 a month for a household on the paid tier |
 | Search embeddings | gemini-embedding-2 | $0 free tier | A few cents a month paid |
 | OCR | Runs locally on your computer (tesseract) | $0 | $0 |
