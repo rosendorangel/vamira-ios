@@ -33,7 +33,7 @@ cp .env.example .env
 # then set GEMINI_API_KEY=... in .env (server side only, never in the web app)
 ```
 
-Gemini 3.8 Flash is the default model. Claude, OpenAI and any OpenAI-compatible endpoint (for example Ollama) can be selected with `AI_PROVIDER`. See [Roadmap, Costs and Testing](docs/Roadmap,%20Costs%20and%20Testing.md) for cost estimates.
+Gemini 3.5 Flash-Lite is the default model, with 3.8 Flash as the fallback. Claude, OpenAI and any OpenAI-compatible endpoint (for example Ollama) can be selected with `AI_PROVIDER`. See [Roadmap, Costs and Testing](docs/Roadmap,%20Costs%20and%20Testing.md) for cost estimates.
 
 ## What is real, simulated and planned
 
@@ -46,7 +46,7 @@ Gemini 3.8 Flash is the default model. Claude, OpenAI and any OpenAI-compatible 
 | Scan enhancement (rotate, trim, contrast, sharpen) | **Real** | No automatic perspective correction yet |
 | OCR for images | **Real** | tesseract.js, English, runs locally |
 | Text from PDF, DOCX, XLSX, TXT, including scanned PDFs | **Real** | Pages without a text layer are rendered and OCR'd locally (first 60 pages) |
-| Classification, fields, dates, naming and filing | **Real with Gemini / Claude / OpenAI**, **Simulated offline** | Live provider paths are implemented but have not yet been run against real keys |
+| Classification, fields, dates, naming and filing | **Real with Gemini / Claude / OpenAI**, **Simulated offline** | Gemini has been run live on made-up documents only. Claude and OpenAI have not been run against real keys |
 | Review queue for low confidence or suspicious documents | **Real** | Threshold `REVIEW_CONFIDENCE_THRESHOLD` |
 | Learning from corrections | **Real (simple)** | Issuer-to-category preferences per workspace |
 | Hybrid search (keywords + meaning) | **Real** | Postgres full text + pgvector. The offline embedder is lexical only |
@@ -55,6 +55,7 @@ Gemini 3.8 Flash is the default model. Claude, OpenAI and any OpenAI-compatible 
 | Deadline reminders in your calendar | **Real** | Private iCalendar feed (Settings), reminders 7 days and 1 day before |
 | Recoverable processing (retries, crash recovery, reprocess) | **Real** | Postgres job queue |
 | Prompt-injection defences and sensitive-data redaction | **Real** | See [Security and Privacy](docs/Security%20and%20Privacy.md) |
+| Same invoice number with a different total | **Real** | Held for review with both totals shown. Vamira never picks one |
 | Export a workspace, trash and restore | **Real** | |
 | Financial insights and dashboards | **Planned (Phase 2)** | Placeholder page |
 | Reminders by email or push | **Planned (Phase 2)** | Calendar reminders already work |

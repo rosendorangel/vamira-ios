@@ -1,3 +1,4 @@
+import { invoiceNumber, otherVersions, totalOf } from '../lib/versions.js';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Env } from './helpers.js';
@@ -25,6 +26,8 @@ const docOut = (d: any) => ({
 const DOC_SELECT = `SELECT d.*, cat.name AS category_name, cat.slug AS category_slug,
   (SELECT coalesce(json_agg(tag ORDER BY tag), '[]') FROM document_tags t WHERE t.document_id=d.id) AS tags
   FROM documents d LEFT JOIN categories cat ON cat.id=d.category_id`;
+
+const isDay = (v?: string) => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
 
 export function workspaceRoutes() {
   const r = new Hono<Env>();
@@ -85,7 +88,9 @@ export function workspaceRoutes() {
     const { wid } = await ws(c);
     const rows = (await c.get('ctx').db.query(`SELECT cat.id, cat.slug, cat.name, cat.parent_id, cat.is_system,
       (SELECT count(*)::int FROM documents d WHERE d.category_id=cat.id AND d.deleted_at IS NULL) AS count FROM categories cat WHERE workspace_id=$1 ORDER BY name`, [wid])).rows;
-    return c.json({ categories: rows });
+    const n = (await c.get('ctx').db.query<any>('SELECT count(*)::int AS total, count(*) FILTER (WHERE category_id IS NULL)::int AS unfiled FROM documents WHERE workspace_id=$1 AND deleted_at IS NULL', [wid])).rows[0];
+    const types = (await c.get('ctx').db.query<any>('SELECT DISTINCT doc_type FROM documents WHERE workspace_id=$1 AND deleted_at IS NULL AND doc_type IS NOT NULL ORDER BY doc_type', [wid])).rows.map((t) => t.doc_type);
+    return c.json({ categories: rows, total: n.total, unfiled: n.unfiled, types });
   });
   r.post('/:wid/categories', async (c) => {
     const { wid } = await ws(c, 'editor');
@@ -105,12 +110,15 @@ export function workspaceRoutes() {
     const params: unknown[] = [wid];
     const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replace('?', `$${params.length}`)); };
     if (q.status) add('d.status = ?', q.status);
-    if (q.category && isUuid(q.category)) add('d.category_id = ?', q.category);
+    if (q.category === 'none') where.push('d.category_id IS NULL');
+    else if (q.category && isUuid(q.category)) add('d.category_id = ?', q.category);
     if (q.tag) add('EXISTS (SELECT 1 FROM document_tags t WHERE t.document_id=d.id AND t.tag = ?)', q.tag);
     const sort = ({ date: 'd.doc_date', created: 'd.created_at', title: 'd.title', name: 'd.filename' } as Record<string, string>)[q.sort ?? 'created'] ?? 'd.created_at';
     const order = q.order === 'asc' ? 'ASC' : 'DESC';
     const rows = (await c.get('ctx').db.query(`${DOC_SELECT} WHERE ${where.join(' AND ')} ORDER BY ${sort} ${order} NULLS LAST, d.created_at DESC LIMIT 200`, params)).rows;
-    return c.json({ documents: rows.map(docOut) });
+    // The list stops at 200, so the count is asked for separately and never read off the list.
+    const total = rows.length < 200 ? rows.length : (await c.get('ctx').db.query<any>(`SELECT count(*)::int AS n FROM documents d WHERE ${where.join(' AND ')}`, params)).rows[0].n;
+    return c.json({ documents: rows.map(docOut), total });
   });
 
   r.post('/:wid/documents', async (c) => {
@@ -140,15 +148,13 @@ export function workspaceRoutes() {
       base.issuer ? db.query(`SELECT id, title, doc_date, doc_type FROM documents WHERE workspace_id=$1 AND id<>$2 AND deleted_at IS NULL AND lower(issuer)=lower($3) ORDER BY doc_date DESC NULLS LAST LIMIT 8`, [wid, id, base.issuer]) : Promise.resolve({ rows: [] }),
       db.query(`SELECT status, attempts, max_attempts, last_error, run_after FROM jobs WHERE document_id=$1 ORDER BY created_at DESC LIMIT 1`, [id]),
     ]);
-    // Possible duplicates: same issuer + same date + same total in this workspace.
-    const total = fields.rows.find((f: any) => f.key === 'total' || f.key === 'amount_due' || f.key === 'total_amount')?.value;
-    const dups = base.issuer && base.doc_date && total ? (await db.query(
-      `SELECT d.id, d.title FROM documents d JOIN document_fields f ON f.document_id=d.id WHERE d.workspace_id=$1 AND d.id<>$2 AND d.deleted_at IS NULL
-       AND lower(d.issuer)=lower($3) AND d.doc_date=$4 AND f.value=$5`, [wid, id, base.issuer, base.doc_date, total])).rows : [];
+    // Similar documents in this workspace: the same invoice number, or the same sender, date and total.
+    const own = totalOf(fields.rows);
+    const dups = await otherVersions(db, { workspaceId: wid, documentId: id, issuer: base.issuer, number: invoiceNumber(fields.rows), total: own, docDate: isoDate(base.doc_date) });
     return c.json({
       document: docOut(d.rows[0]), files: files.rows, pages: pages.rows, fields: fields.rows,
       deadlines: deadlines.rows.map((x: any) => ({ ...x, due_date: isoDate(x.due_date) })), history: history.rows,
-      related: related.rows.map((x: any) => ({ ...x, doc_date: isoDate(x.doc_date) })), possibleDuplicates: dups, job: job.rows[0] ?? null,
+      related: related.rows.map((x: any) => ({ ...x, doc_date: isoDate(x.doc_date) })), possibleDuplicates: dups, total: own, job: job.rows[0] ?? null,
     });
   });
 
@@ -179,7 +185,8 @@ export function workspaceRoutes() {
       title: z.string().max(200).optional(), filename: z.string().max(200).optional(), categoryId: z.string().nullable().optional(),
       docType: z.string().max(80).optional(), issuer: z.string().max(120).nullable().optional(), docDate: z.string().nullable().optional(),
       tags: z.array(z.string().max(40)).max(20).optional(),
-      fields: z.array(z.object({ key: z.string().max(60), value: z.string().max(500), type: z.string().default('text'), page: z.number().nullable().optional() })).optional(),
+      /** `id` corrects that one reading. Without it, every reading with this key is replaced. */
+      fields: z.array(z.object({ id: z.string().optional(), key: z.string().max(60), value: z.string().max(500), type: z.string().default('text'), page: z.number().nullable().optional() })).optional(),
       regenerateFilename: z.boolean().optional(),
     }).parse(await c.req.json());
     const ctx = c.get('ctx');
@@ -208,12 +215,18 @@ export function workspaceRoutes() {
     if (filename) filename = filename.replace(/[\/\\:*?"<>|]/g, '-');
     upd('filename', 'filename', filename, before.filename);
     await db.tx(async (t) => {
+      // Waits for a reading that is being saved, so a correction and a reading never overwrite each other.
+      await t.query('SELECT id FROM documents WHERE id=$1 FOR UPDATE', [id]);
       if (set.length) await t.query(`UPDATE documents SET ${set.join(', ')}, updated_at=now() WHERE id=$1`, params);
       if (b.tags) { await t.query('DELETE FROM document_tags WHERE document_id=$1', [id]); for (const tag of b.tags) await t.query('INSERT INTO document_tags VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, tag.toLowerCase()]); changes.tags = { from: null, to: b.tags }; }
       if (b.fields) {
         for (const f of b.fields) {
-          await t.query(`DELETE FROM document_fields WHERE document_id=$1 AND key=$2`, [id, f.key]);
-          if (f.value) await t.query(`INSERT INTO document_fields (id,document_id,key,value,value_type,page_no,source) VALUES ($1,$2,$3,$4,$5,$6,'user')`, [uuid(), id, f.key, f.value, f.type, f.page ?? null]);
+          const old = f.id ? (await t.query<any>('DELETE FROM document_fields WHERE document_id=$1 AND id=$2 RETURNING *', [id, f.id])).rows[0] : null;
+          if (f.id && !old) throw new HttpError(409, 'This value has changed since you opened it. Reload the page and try again.');
+          if (!f.id) await t.query(`DELETE FROM document_fields WHERE document_id=$1 AND key=$2`, [id, f.key]);
+          // The line it was read from stays with the correction, so the original can still be checked.
+          if (f.value) await t.query(`INSERT INTO document_fields (id,document_id,key,value,value_type,page_no,source,evidence) VALUES ($1,$2,$3,$4,$5,$6,'user',$7)`,
+            [uuid(), id, old?.key ?? f.key, f.value, old?.value_type ?? f.type, old ? old.page_no : f.page ?? null, old ? old.evidence ?? '' : null]);
         }
         changes.fields = { from: null, to: b.fields.map((f) => f.key) };
       }
@@ -259,7 +272,7 @@ export function workspaceRoutes() {
     const id = c.req.param('id');
     const ctx = c.get('ctx');
     const permanent = c.req.query('permanent') === '1';
-    const d = await docIn(c, wid, id, permanent);
+    await docIn(c, wid, id, permanent);
     if (!permanent) {
       await ctx.db.query('UPDATE documents SET deleted_at=now() WHERE id=$1', [id]);
       await audit(ctx.db, { userId: u.id, workspaceId: wid, action: 'document.trash', targetType: 'document', targetId: id, ip: clientIp(c) });
@@ -270,15 +283,17 @@ export function workspaceRoutes() {
     const keys = (await ctx.db.query<any>('SELECT storage_key FROM document_files WHERE document_id=$1', [id])).rows;
     await ctx.db.query('DELETE FROM documents WHERE id=$1', [id]);
     for (const k of keys) await ctx.storage.delete(k.storage_key);
-    await audit(ctx.db, { userId: u.id, workspaceId: wid, action: 'document.delete_permanent', targetType: 'document', targetId: id, metadata: { title: d.title }, ip: clientIp(c) });
+    await audit(ctx.db, { userId: u.id, workspaceId: wid, action: 'document.delete_permanent', targetType: 'document', targetId: id, ip: clientIp(c) });
     return c.json({ ok: true, deleted: true });
   });
 
   r.post('/:wid/documents/:id/restore', async (c) => {
     const { u, wid } = await ws(c, 'editor');
     const id = c.req.param('id');
-    await docIn(c, wid, id, true);
+    const d = await docIn(c, wid, id, true);
     await c.get('ctx').db.query('UPDATE documents SET deleted_at=NULL WHERE id=$1', [id]);
+    // Moved to Trash while it was being read: that reading was thrown away, so start it again.
+    if (d.status === 'processing') await enqueue(c.get('ctx').db, { workspaceId: wid, documentId: id, type: 'process_document' });
     await audit(c.get('ctx').db, { userId: u.id, workspaceId: wid, action: 'document.restore', targetType: 'document', targetId: id, ip: clientIp(c) });
     return c.json({ ok: true });
   });
@@ -288,7 +303,7 @@ export function workspaceRoutes() {
     const { wid } = await ws(c);
     const q = c.req.query();
     if (!q.q?.trim()) return c.json({ results: [] });
-    const hits = await hybridSearch(c.get('ctx'), wid, q.q, { categoryId: isUuid(q.category ?? '') ? q.category : undefined, from: q.from, to: q.to }, 30);
+    const hits = await hybridSearch(c.get('ctx'), wid, q.q, { categoryId: isUuid(q.category ?? '') ? q.category : undefined, from: isDay(q.from) ? q.from : undefined, to: isDay(q.to) ? q.to : undefined, docType: q.type || undefined }, 30);
     return c.json({ results: groupByDocument(hits).slice(0, 20) });
   });
 
@@ -344,9 +359,17 @@ export function workspaceRoutes() {
     await docIn(c, wid, id);
     const b = z.object({ dueDate: IsoDate, kind: DeadlineKind.default('other'), description: z.string().min(1).max(300), page: z.number().int().positive().nullable().optional() }).parse(await c.req.json());
     const db = c.get('ctx').db;
+    // Saving the same reminder twice (a double tap, a retry) keeps one.
     const did = uuid();
-    await db.query(`INSERT INTO deadlines (id,document_id,workspace_id,kind,due_date,description,page_no,source,status) VALUES ($1,$2,$3,$4,$5,$6,$7,'user','open')`, [did, id, wid, b.kind, b.dueDate, b.description, b.page ?? null]);
-    await db.query('INSERT INTO classification_history (id,document_id,actor,user_id,changes) VALUES ($1,$2,$3,$4,$5)', [uuid(), id, 'user', u.id, JSON.stringify({ deadline: { from: null, to: { date: b.dueDate, kind: b.kind } } })]);
+    const existing = await db.tx(async (t) => {
+    await t.query('SELECT id FROM documents WHERE id=$1 FOR UPDATE', [id]);
+    const same = (await t.query<any>(`SELECT id FROM deadlines WHERE document_id=$1 AND kind=$2 AND due_date=$3 AND lower(description)=lower($4) AND source='user' AND status='open'`, [id, b.kind, b.dueDate, b.description])).rows[0];
+    if (same) return same.id as string;
+    await t.query(`INSERT INTO deadlines (id,document_id,workspace_id,kind,due_date,description,page_no,source,status) VALUES ($1,$2,$3,$4,$5,$6,$7,'user','open')`, [did, id, wid, b.kind, b.dueDate, b.description, b.page ?? null]);
+    await t.query('INSERT INTO classification_history (id,document_id,actor,user_id,changes) VALUES ($1,$2,$3,$4,$5)', [uuid(), id, 'user', u.id, JSON.stringify({ deadline: { from: null, to: { date: b.dueDate, kind: b.kind } } })]);
+    return null;
+    });
+    if (existing) return c.json({ ok: true, id: existing, existing: true });
     await audit(db, { userId: u.id, workspaceId: wid, action: 'deadline.create', targetType: 'deadline', targetId: did, ip: clientIp(c) });
     return c.json({ ok: true, id: did });
   });

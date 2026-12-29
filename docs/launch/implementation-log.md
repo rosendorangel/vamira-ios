@@ -87,3 +87,27 @@ Settings has "Delete my account". It needs the password and the typed word DELET
 Also fixed: a document deleted while it was still being read left an encrypted PDF on disk. Processing now removes it.
 
 **Limits.** Older backup files still contain the account. If the server stops between the database delete and the file delete, encrypted files can be left behind with nothing pointing to them. Four tests in `delete-account.test.ts`. No schema change.
+
+## Session 4 (2026-12-29): folder shelf, Inbox, field review (VAM-017 to VAM-019)
+
+**Corrections and revisions.** `server/src/jobs/process.ts` now combines a new reading with the user's corrections inside the save, under a lock, so a correction made during a re-read is kept. The same step checks for another invoice from the same sender with the same number and a different total (`server/src/lib/versions.ts`), using corrected values, and holds it for review. Vamira never chooses between the two. A reminder the user moved no longer comes back on its old date.
+
+**Reviews.** One independent code review (10 findings) and one independent design review (8 findings), both by separate AI reviewers. All were acted on. The motion was not reviewed on its own.
+
+**Limits.** Amounts are compared by number and, when both show one, currency. Matching needs the same sender name and invoice number. All checks used made-up papers and the offline reader; Gemini and a real Postgres server were not run this session.
+
+**Rollback.** Restore from the backup folder named in STATUS.md. No database change.
+
+## Design addendum 01 (2026-12-29)
+
+**Website.** The open folder is deep blue. Hover or keyboard focus tips a cover instead of lifting the whole folder. Files: `site/styles.css`.
+
+**App.** `web/src/components/Filing.tsx` (new) shows one or several uploads from sending to filed. `Scan.tsx` stays on the page instead of jumping to the document, keeps a failed upload and sends it again. `Layout.tsx` has the gliding workspace switch. `main.tsx` turns off router transitions so a switch and the address it clears appear together; before, the old search text could show for a moment. The preview opens at the value in doubt.
+
+**Not changed.** No server code, business rule, dependency or master file.
+
+## Finger slide and waiting pages (2026-12-29, VAM-026)
+
+**Slide.** `useSlide` in `web/src/components/Layout.tsx`. Pointer events, so finger and mouse behave the same. Nothing switches until release. Up and down on the switch still scrolls the page. Tapping and the keyboard work as before.
+
+**Scan.** `web/src/lib/capture.ts` (new) holds pages, a failed upload and one in progress, per workspace and in memory only. Switching or opening another screen loses nothing, and the answer to an upload is shown only in the workspace it was sent to. Signing out drops everything; closing the tab does too.

@@ -61,3 +61,14 @@ Six-task comparison: [competitor-comparison.md](competitor-comparison.md). Not y
 ## User research
 
 None conducted. No participants were available this session. Study script: to be written (VAM-012).
+
+## Session 4, 2026-12-29
+
+| Claim | Label | Evidence |
+|---|---|---|
+| Server tests 97 of 97 | Tests passed | `npm test --workspace server` |
+| A correction survives a re-read, including one already running | Tests passed | `server/test/versions.test.ts` |
+| Revised invoice held, both totals shown | Tests passed | Same file, and seen in the running app |
+| Website works in Chromium, WebKit and Firefox | Tests passed | `docs/redesign/QA results.md` |
+| Real iPhone, screen reader, live Gemini, real Postgres | Not run | |
+| People find the folder shelf easier | Unverified | No user research has been done |

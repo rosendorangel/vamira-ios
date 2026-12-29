@@ -11,6 +11,7 @@
     "test": "vitest run",
     "seed": "tsx src/scripts/seed.ts",
     "backup": "tsx src/scripts/backup.ts",
+    "site:markup": "tsx src/scripts/site-markup.ts",
     "scenario:live": "tsx src/scripts/reference-live.ts"
   },
   "dependencies": {

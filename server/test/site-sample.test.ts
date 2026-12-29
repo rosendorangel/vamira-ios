@@ -5,7 +5,7 @@ import { BUSINESS_CATEGORIES, PERSONAL_CATEGORIES } from '../src/lib/categories.
 
 // The website's guided example must stay true to its own papers and to the app's rules.
 const site = new URL('../../site/', import.meta.url);
-const { DOCS, FACTS, LIBRARY, QUESTIONS, pageHTML, pageText, search } = await import(new URL('sample.js', site).href);
+const { DOCS, FACTS, FOLDERS, LIBRARY, QUESTIONS, START, filedHTML, folder, indexHTML, others, pageHTML, pageText, proofHTML, search, sheetHTML, shelfHTML } = await import(new URL('sample.js', site).href);
 const html = readFileSync(new URL('index.html', site), 'utf8');
 
 describe('website sample', () => {
@@ -31,6 +31,35 @@ describe('website sample', () => {
     const why = dateAmbiguity(pageText('renewal', 1), '2027-04-05');
     expect(why).toBeTruthy();
     expect(html).toContain(why!.replace(/\.$/, ''));
+  });
+  it('keeps the folder, its index row, the action and the sample on one folder id', () => {
+    const first = folder(START);
+    for (const part of [shelfHTML(), indexHTML(), filedHTML(first), proofHTML(first), sheetHTML(first, first.ask)]) expect(html).toContain(part);
+    const ids = (box: string) => [...html.split(box)[1].split('<!-- /')[0].matchAll(/data-folder="([\w-]+)"/g)].map((m) => m[1]);
+    expect(ids('<!-- shelf -->')).toEqual(FOLDERS.map((f: any) => f.id));
+    expect(ids('<!-- index -->')).toEqual(FOLDERS.map((f: any) => f.id));
+    expect(html).toContain(`Explore ${first.verb}</span> <span class="btn__n" id="explore-n">${first.count} papers`);
+    expect(html.match(/fold--\w+ is-open/g)).toHaveLength(1);
+  });
+  it('gives every folder a real count, an app category id and a sheet that holds its values', () => {
+    const app = Object.fromEntries(BUSINESS_CATEGORIES);
+    for (const f of FOLDERS) {
+      expect(app[f.id]).toBe(f.name);
+      expect(f.count).toBe(LIBRARY.Business.docs.filter((d: any) => d.category === f.name).length);
+      expect(f.count).toBeGreaterThan(0);
+      expect(DOCS[f.doc]).toMatchObject({ workspace: 'Business', category: f.name });
+      for (const id of [f.pick, f.ask]) {
+        expect(FACTS[id]).toMatchObject({ doc: f.doc, page: f.page });
+        expect(pageText(f.doc, f.page)).toContain(FACTS[id].quote);
+        expect(sheetHTML(f, id)).toContain(`is-on" data-fact="${id}">`);
+      }
+      expect(others(f).map((o: any) => o.id)).not.toContain(f.id);
+      // A reminder is only shown for a clear, real date.
+      const iso = new Date(`${FACTS[f.ask].value} UTC`);
+      if (f.due) expect(dateAmbiguity(pageText(f.doc, f.page), iso.toISOString().slice(0, 10))).toBeNull();
+      else expect(proofHTML(f)).toContain('No reminder');
+    }
+    expect(LIBRARY.Business.docs.length).toBe(FOLDERS.reduce((n: number, f: any) => n + f.count, 0));
   });
   it('files under categories the app has', () => {
     const names = { Personal: PERSONAL_CATEGORIES, Business: BUSINESS_CATEGORIES } as const;

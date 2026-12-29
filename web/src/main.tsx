@@ -10,6 +10,7 @@ import { PageHead } from './components/ui';
 import Layout from './components/Layout';
 import Auth from './pages/Auth';
 import Home from './pages/Home';
+import Inbox from './pages/Inbox';
 import Scan from './pages/Scan';
 import Documents from './pages/Documents';
 import DocumentDetail from './pages/DocumentDetail';
@@ -30,6 +31,7 @@ function Gate() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home key={ws.id} />} />
+        <Route path="inbox" element={<Inbox key={ws.id} />} />
         <Route path="scan" element={<Scan key={ws.id} />} />
         <Route path="documents" element={<Documents key={ws.id} />} />
         <Route path="documents/:id" element={<DocumentDetail key={ws.id} />} />
@@ -47,5 +49,6 @@ function Gate() {
 
 applyTheme();
 createRoot(document.getElementById('root')!).render(
-  <StrictMode><BrowserRouter><AppProvider><Gate /></AppProvider></BrowserRouter></StrictMode>,
+  // No transitions: a workspace switch and the address it clears must reach the screen together.
+  <StrictMode><BrowserRouter useTransitions={false}><AppProvider><Gate /></AppProvider></BrowserRouter></StrictMode>,
 );
