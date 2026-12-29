@@ -34,6 +34,10 @@ workflows:
           # One 1024 px, no-alpha PNG fills every slot in the generated icon set.
           ICONSET=ios/App/App/Assets.xcassets/AppIcon.appiconset
           for f in "$ICONSET"/*.png; do cp resources/app-icon-1024.png "$f"; done
+      - name: Vamira launch screen (replaces the Capacitor default)
+        script: |
+          SPLASH=ios/App/App/Assets.xcassets/Splash.imageset
+          for f in "$SPLASH"/*.png; do cp resources/splash-2732.png "$f"; done
       - name: Sync web assets and Swift packages
         script: npx cap sync ios
       - name: Set up code signing
@@ -41,9 +45,11 @@ workflows:
       - name: Build signed IPA
         script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
     artifacts:
-      - build/ios/ipa/*.ipa
+      # Artifact paths start at the repo root, not at working_directory. Publishing uploads what is found here.
+      - ios-app/build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # Internal testers get the build without this. True would also send it to Apple's review for outside testers.
+        submit_to_testflight: false

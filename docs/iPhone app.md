@@ -11,11 +11,13 @@ The iPhone app is a thin native shell (Capacitor 9) around the Vamira web app. Y
 ## Build and install
 
 1. In Codemagic, open the Vamira app and start the **Vamira iOS (TestFlight)** workflow on the `main` branch. It takes about 15 minutes.
-2. When it finishes, open TestFlight on your iPhone and install Vamira.
+2. When it finishes, Apple processes the build for a few minutes. Your Apple ID must be in an internal testing group for the app in App Store Connect; internal testers need no Apple review. Then open TestFlight on your iPhone and install Vamira.
 3. On first launch, enter your Vamira address: your Tailscale address from [Run on my computer](Run%20on%20my%20computer.md), such as `https://your-computer.tail1234.ts.net`. Tailscale must be on on the phone.
 4. To point the app at a different server later (for example after launch), go to **Settings > iPhone app > Switch server**.
 
 ## Notes
 
+- Codemagic's free allowance for a personal account is 250 Mac minutes a month (checked 2026-12-29).
+- The workflow uses the distribution certificate and App Store profile stored in Codemagic under Code signing identities. It does not create them.
 - Scanning uses the phone camera inside the app. iOS asks for camera permission the first time.
 - An app that only wraps a website can be rejected in App Store review. TestFlight is fine for testing; before a public App Store release we'd add native capture (edge detection, Phase 2) and offline touches.
