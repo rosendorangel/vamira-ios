@@ -6,6 +6,7 @@ import { deviceLabel, fmtDate } from '../lib/format';
 import { CONNECT_SCREEN, inApp } from '../lib/shell';
 import { I } from '../icons';
 import { Dialog } from '../components/Dialog';
+import { forgetCaptures } from '../lib/capture';
 
 function CalendarFeed() {
   const { toast, ws } = useApp();
@@ -55,7 +56,7 @@ function DeleteAccount() {
   const close = () => { setOpen(false); setPassword(''); setTyped(''); setErr(''); };
   const submit = async () => {
     setBusy(true); setErr('');
-    try { await api.del('/api/auth/account', { password, confirm: typed }); location.href = '/'; }
+    try { await api.del('/api/auth/account', { password, confirm: typed }); await forgetCaptures(); location.href = '/'; }
     catch (e: any) { setErr(`Nothing was deleted. ${e.message}`); setBusy(false); }
   };
   return (
@@ -168,7 +169,7 @@ export default function Settings() {
           <h2 className="section-title">Your data</h2>
           <div className="row wrap">
             {isOwner && <a className="btn" href={`/api/workspaces/${ws!.id}/export`}><I.download width={15} aria-hidden="true" />Export metadata (JSON)</a>}
-            <button className="btn" onClick={async () => { try { await api.post('/api/auth/logout'); location.href = '/'; } catch (e: any) { toast(`Couldn't sign out. ${e.message}`); } }}>Sign out</button>
+            <button className="btn" onClick={async () => { try { await api.post('/api/auth/logout'); await forgetCaptures(); location.href = '/'; } catch (e: any) { toast(`Couldn't sign out. ${e.message}`); } }}>Sign out</button>
           </div>
           <div className="hint">Original files can be downloaded from each document. A single-archive export with originals and folders is planned.</div>
         </section>

@@ -131,3 +131,19 @@ Also fixed: a document deleted while it was still being read left an encrypted P
 **App.** Screens reload after 30 seconds or more away. Sign-in shows the address with a way to change it. Calendar and authenticator links open in a new window, which is the only kind Capacitor hands to other apps while `allowNavigation` is `*`. The clock and battery follow Vamira's theme.
 
 **Limits.** Checked in Chromium at iPhone size with the native parts simulated. Not run on a real iPhone or Safari. No schema change.
+
+## iPhone: safe pages, page check, whole PDFs (2026-12-30, VAM-020, VAM-031 to VAM-035)
+
+**Safe pages.** `web/src/lib/keep.ts` (new) stores unsent pages and files in the browser's own storage (IndexedDB), per person. `capture.ts` restores them at start and erases them after upload, on sign-out, on account deletion and when someone else signs in. This replaces the "in memory only" rule of 2026-12-29. They are protected by the phone's lock, not by Vamira's encryption. If the device refuses to store them, Scan says so.
+
+**Page check.** `PageSheet.tsx` (new) shows a page large, with zoom. Retake replaces that page only, and the old photo stays until the new one is taken. `blur.ts` (new) uses the server's measure and limit (110), as a hint only. The camera restarts after an interruption, and the shutter is off while there is no live picture.
+
+**PDFs.** `GET .../files/:fileId/pages/:page` (`server/src/ingest/pdfpage.ts`, new) draws one page as a JPEG, one at a time, at most 10 million pixels. iPhone and iPad show these instead of the frame; other devices are unchanged. Share hands the file to the phone's menu.
+
+**Clock.** A strip the height of the phone's top edge stays above the scrolling page.
+
+**Verification.** 109 of 109 server tests (5 new in `pdf-pages.test.ts`), type checks and web build after combining with the connection work above. Before combining: browser checks with made-up papers in WebKit and Chromium at iPhone size, layout at 320 to 1440 px in light and dark, axe on Scan, the large view and the PDF view.
+
+**Limits.** Not run on a real iPhone: the camera, being closed by iOS, and the share menu. With two tabs open for one person, the last one to change wins in storage. Self-reviewed only. No schema change, no new dependency.
+
+**Rollback.** Restore the files listed above. Pages waiting on a device are then ignored, not sent.

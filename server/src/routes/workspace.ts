@@ -13,6 +13,7 @@ import { hybridSearch, groupByDocument } from '../search/service.js';
 import { answerQuestion } from '../search/chat.js';
 import { refreshHeaderChunk } from '../jobs/process.js';
 import { BLUR_THRESHOLD } from '../ingest/image.js';
+import { pdfPageImage } from '../ingest/pdfpage.js';
 import { buildFilename } from '../lib/naming.js';
 
 const docOut = (d: any) => ({
@@ -179,6 +180,22 @@ export function workspaceRoutes() {
       'content-type': f.mime_type, 'content-length': String(data.length), 'cache-control': 'private, no-store',
       'content-disposition': `${download ? 'attachment' : 'inline'}; filename="${name}"`, 'x-content-type-options': 'nosniff',
     } });
+  });
+
+  /** One page of a stored PDF as a picture, for phones that cannot show a whole PDF inside the app. */
+  r.get('/:wid/documents/:id/files/:fileId/pages/:page', async (c) => {
+    const { wid } = await ws(c);
+    const id = c.req.param('id'), fid = c.req.param('fileId'), page = c.req.param('page');
+    await docIn(c, wid, id, true);
+    const ctx = c.get('ctx');
+    if (!isUuid(fid) || !/^[1-9]\d{0,4}$/.test(page)) throw new HttpError(404, 'Page not found');
+    const f = (await ctx.db.query<any>(`SELECT storage_key FROM document_files WHERE id=$1 AND document_id=$2 AND mime_type='application/pdf'`, [fid, id])).rows[0];
+    if (!f) throw new HttpError(404, 'Page not found');
+    const data = await ctx.storage.get(f.storage_key);
+    let image: Buffer | null;
+    try { image = await pdfPageImage(data, Number(page)); } catch { throw new HttpError(422, "This page can't be shown. Open the original instead."); }
+    if (!image) throw new HttpError(404, 'Page not found');
+    return new Response(new Uint8Array(image), { headers: { 'content-type': 'image/jpeg', 'content-length': String(image.length), 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' } });
   });
 
   r.patch('/:wid/documents/:id', async (c) => {
