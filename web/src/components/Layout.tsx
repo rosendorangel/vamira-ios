@@ -6,6 +6,7 @@ import { I } from '../icons';
 import { BrandMark, Logo } from './Logo';
 import { Dialog } from './Dialog';
 import { dropPlace } from '../lib/place';
+import { forgetCaptures } from '../lib/capture';
 
 type Item = { to: string; label: string; icon: keyof typeof I; planned?: boolean };
 /** The daily jobs. */
@@ -119,7 +120,7 @@ export default function Layout() {
     if (how !== 'POP') window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
   }, [pathname, how]);
-  const signOut = async () => { try { await api.post('/api/auth/logout'); location.href = '/'; } catch (e: any) { toast(`Couldn't sign out. ${e.message}`); } };
+  const signOut = async () => { try { await api.post('/api/auth/logout'); await forgetCaptures(); location.href = '/'; } catch (e: any) { toast(`Couldn't sign out. ${e.message}`); } };
   const other = theme === 'dark' ? 'light' : 'dark';
   const ThemeIcon = theme === 'dark' ? I.sun : I.moon;
   const ai = system && `AI: ${system.ai.simulated ? 'simulated (rule-based)' : `${system.ai.provider} · ${system.ai.model}`}`;

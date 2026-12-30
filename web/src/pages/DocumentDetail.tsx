@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { api, type ChatAnswer, type Doc, type SourceState } from '../api';
+import { api, ApiError, type ChatAnswer, type Doc, type SourceState } from '../api';
 import { isNotFound, useApp, usePoll, useResource } from '../state';
 import { Confidence, Field, Segmented, Simulated, StatusBadge, usePageTitle } from '../components/ui';
 import { Empty, ErrorState, SkeletonList, StaleNotice } from '../components/states';
 import { ConfirmDialog, Dialog } from '../components/Dialog';
+import { PageSheet } from '../components/PageSheet';
+import { canShareFiles, fetchFile, isIOS, shareFile } from '../lib/share';
 import { findQuote, sourceOf, standing } from '../lib/source';
 import { placeIn } from '../lib/place';
 import { DEADLINE_KINDS, fieldLabel, fieldValue, fmtDate, kindLabel, plural, provLabel, relTime, reviewReasons } from '../lib/format';
@@ -233,6 +235,45 @@ function MarkedText({ text, quote, at }: { text: string; quote?: string | null; 
   if (!hit) return <>{text}</>;
   return <>{text.slice(0, hit[0])}<mark ref={at} className="source-mark">{text.slice(hit[0], hit[1])}</mark>{text.slice(hit[1])}</>;
 }
+/** Hands a file to the phone's own menu: Save to Files, Mail, Print. A download link does nothing useful inside the iPhone app. */
+function ShareButton({ url, label, children }: { url: string; label: string; children: string }) {
+  const { toast } = useApp();
+  const [busy, setBusy] = useState(false);
+  /** The file is here, but the phone wants a fresh tap before it opens the menu. */
+  const [file, setFile] = useState<File | null>(null);
+  async function share() {
+    setBusy(true);
+    try { const f = file ?? await fetchFile(url); setFile(await shareFile(f) === 'again' ? f : null); }
+    catch (e: any) { setFile(null); toast(`Not shared. ${e instanceof ApiError ? e.message : "The file couldn't be opened on this phone."}`); } finally { setBusy(false); }
+  }
+  return <button type="button" className={`btn sm ${file ? 'primary' : ''}`} disabled={busy} aria-label={file ? `${label}, ready` : label} onClick={share}><I.share width={14} aria-hidden="true" />{busy ? 'Getting it…' : file ? 'Ready, tap to share' : children}</button>;
+}
+
+/** Every page of a PDF as pictures. Pages load as they come near. */
+function PdfPages({ url, count, page, refs }: { url: string; count: number; page: number; refs: React.RefObject<Record<number, HTMLElement | null>> }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [failed, setFailed] = useState<Record<number, boolean>>({});
+  const [tries, setTries] = useState(0);
+  // Pages above the one asked for push it away while they load, and Safari does not correct for that. Hold it in place until the reader moves.
+  const hold = useRef(true);
+  useEffect(() => {
+    hold.current = true;
+    const free = () => { hold.current = false; };
+    const how = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
+    how.forEach((e) => window.addEventListener(e, free, { passive: true }));
+    return () => how.forEach((e) => window.removeEventListener(e, free));
+  }, [page]);
+  const settled = (n: number) => { if (page && hold.current && n <= page) refs.current[page]?.scrollIntoView({ block: 'start' }); };
+  const src = (n: number) => `${url}/pages/${n}${tries ? `?try=${tries}` : ''}`;
+  if (!count) return <div className="empty">Pages appear here once Vamira has read the document.</div>;
+  return <>
+    {Array.from({ length: count }, (_, i) => i + 1).map((n) => failed[n]
+      ? <div key={n} ref={(el) => { refs.current[n] = el; }} className="empty">Page {n} couldn't be shown. <button type="button" className="link" onClick={() => { setTries(tries + 1); setFailed({}); }}>Try again</button></div>
+      : <button key={n} ref={(el) => { refs.current[n] = el; }} type="button" className="page-open" aria-label={`Page ${n} of ${count}, open larger`} onClick={() => setOpen(n)}><img className={`page-img ${page === n ? 'hl' : ''}`} loading="lazy" src={src(n)} alt="" onLoad={() => settled(n)} onError={() => setFailed((f) => ({ ...f, [n]: true }))} /></button>)}
+    {open && <PageSheet title={`Page ${open} of ${count}`} src={src(open)} alt={`Page ${open}`} onClose={() => setOpen(null)} onPrev={open > 1 ? () => setOpen(open - 1) : undefined} onNext={open < count ? () => setOpen(open + 1) : undefined} />}
+  </>;
+}
+
 function Viewer({ d, base, page, source, onBack, onFields }: { d: any; base: string; page: number; source: SourceState | null; onBack?: () => void; onFields?: () => void }) {
   const files = d.files as any[];
   const originals = files.filter((f) => f.kind === 'original' || f.kind === 'original_page');
@@ -247,12 +288,13 @@ function Viewer({ d, base, page, source, onBack, onFields }: { d: any; base: str
   const found = !!cited && !!findQuote(cited.text ?? '', source?.quote);
   // `source` is a new object on every request, so asking for the same page twice scrolls twice. Reloading `d` while polling must not.
   useEffect(() => {
-    if (!page || tab === 'pdf') return;
+    if (!page || (tab === 'pdf' && !isIOS)) return;
     if (tab === 'text' && mark.current) mark.current.scrollIntoView({ block: 'center' });
     else refs.current[page]?.scrollIntoView({ block: 'start' });
   }, [page, tab, source, d.pages.length]);
   // No exact words to point at: open the original itself, never a highlight that was made up.
   useEffect(() => { if (source?.check && (isImg || isPdf)) setTab('original'); }, [source, isImg, isPdf]);
+  const [share] = useState(() => isIOS && canShareFiles());
   const url = (f: any, dl = false) => `${base}/files/${f.id}${dl ? '?download=1' : ''}`;
   return (
     <section className="card viewer" aria-label="Document pages">
@@ -260,8 +302,10 @@ function Viewer({ d, base, page, source, onBack, onFields }: { d: any; base: str
         {tabs.length > 1 ? <Segmented label="Show" value={tab} options={tabs} onChange={setTab} /> : <span className="muted">Text</span>}
         <span className="spacer" />
         {onFields && <button type="button" className="btn sm primary sheet-open" aria-haspopup="dialog" onClick={onFields}>Values found ({d.fields.length})</button>}
-        {originals.length === 1 && <a className="btn sm" href={url(originals[0], true)} aria-label="Download original"><I.download width={14} aria-hidden="true" />Download</a>}
-        {derivative && <a className="btn sm" href={url(derivative, true)}><I.download width={14} aria-hidden="true" />{originals.length === 1 ? 'PDF' : 'Download PDF'}</a>}
+        {originals.length === 1 && share && <ShareButton key={originals[0].id} url={url(originals[0], true)} label="Share original">Share</ShareButton>}
+        {derivative && share && <ShareButton key={derivative.id} url={url(derivative, true)} label="Share as PDF">{originals.length === 1 ? 'PDF' : 'Share PDF'}</ShareButton>}
+        {!share && originals.length === 1 && <a className="btn sm" href={url(originals[0], true)} aria-label="Download original"><I.download width={14} aria-hidden="true" />Download</a>}
+        {!share && derivative && <a className="btn sm" href={url(derivative, true)}><I.download width={14} aria-hidden="true" />{originals.length === 1 ? 'PDF' : 'Download PDF'}</a>}
       </div>
       {page > 0 && d.pages.length > 0 && (
         <div className={`source-strip ${cited ? '' : 'missing'}`} role="status">
@@ -273,8 +317,10 @@ function Viewer({ d, base, page, source, onBack, onFields }: { d: any; base: str
       )}
       <div className={`viewer-body ${tab === 'text' ? 'fit' : ''}`} tabIndex={0} role="group" aria-label={tab === 'text' ? 'Text of the document' : 'Pages of the document'}>
         {tab === 'original' && isImg && originals.map((f) => <img key={f.id} ref={(el) => { refs.current[f.page_no ?? 1] = el; }} className={`page-img ${page === (f.page_no ?? 1) ? 'hl' : ''}`} src={url(f)} alt={`Original page ${f.page_no ?? 1}`} />)}
-        {tab === 'original' && isPdf && <iframe key={page} title="Original document" src={`${url(originals[0])}#page=${page || 1}`} />}
-        {tab === 'pdf' && derivative && <iframe key={page} title="Optimized PDF" src={`${url(derivative)}#page=${page || 1}`} />}
+        {tab === 'original' && isPdf && isIOS && <PdfPages key={originals[0].id} url={url(originals[0])} count={d.pages.length} page={page} refs={refs} />}
+        {tab === 'pdf' && derivative && isIOS && <PdfPages key={derivative.id} url={url(derivative)} count={d.pages.length} page={page} refs={refs} />}
+        {tab === 'original' && isPdf && !isIOS && <iframe key={page} title="Original document" src={`${url(originals[0])}#page=${page || 1}`} />}
+        {tab === 'pdf' && derivative && !isIOS && <iframe key={page} title="Optimized PDF" src={`${url(derivative)}#page=${page || 1}`} />}
         {tab === 'text' && (d.pages.length ? d.pages.map((p: any) => (
           <div key={p.page_no} ref={(el) => { refs.current[p.page_no] = el; }} className={`text-page ${page === p.page_no ? 'hl' : ''}`}>
             <div className="text-page-head">Page {p.page_no} · {p.ocr_engine === 'pdf-text-layer' ? 'text stored in the PDF' : /tesseract/i.test(p.ocr_engine ?? '') ? 'read from the picture' : 'text of the file'}{p.ocr_confidence != null ? ` · ${Math.round(p.ocr_confidence * 100)}% legible` : ''}{p.blurry ? ' · blurry photo, numbers may be misread' : ''}</div>{p.text ? <MarkedText text={p.text} quote={page === p.page_no ? source?.quote : null} at={mark} /> : '(no text found)'}

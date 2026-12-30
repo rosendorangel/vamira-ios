@@ -42,6 +42,8 @@ One paper stays recognisable from the pile to a checked answer. A question gets 
 - A screen that failed to load must say so. It must never look empty or caught up.
 - With one Personal and one Business workspace, both names stay visible and a sand or sky indicator glides between them in 150 ms. With more, it is a list with a sand or sky dot. The indicator also follows a finger or mouse: past the middle or a quick flick switches on release, sliding back cancels. Only the indicator moves; documents never animate between workspaces.
 - Pages added on Scan wait in the workspace they were added to. The other workspace only says how many are waiting, and moves them when asked.
+- Those pages stay on the device until they are uploaded, and signing out erases them. Tapping one shows it large, to zoom, retake or remove. "Blurry?" is a hint and never blocks.
+- On iPhone and iPad a PDF is shown as one picture per page, and Share replaces Download.
 - Uploading, reading, review and filing are shown as four separate steps. The paper settles into its folder in 240 ms, and the button says "Filed in ...", only after the server confirms it.
 - A failed upload keeps what was sent and offers "Try again". Sending the same file twice keeps one copy.
 - Section titles are sentence case at 16px; no tracked uppercase labels.

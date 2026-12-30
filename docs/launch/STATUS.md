@@ -4,9 +4,11 @@ _Last updated: 2026-12-30 (session 5). Read this first when resuming._
 
 ## Session 5, 2026-12-30: iPhone app
 
-The connection check in the iPhone app was blocked by the server's own security header, so the installed build most likely can't connect until the server is updated. Fixed, with a clear screen when the computer can't be reached, screens that refresh on return, and calendar and authenticator links that open their apps. See `implementation-log.md`. Open iPhone items: VAM-031 to VAM-033.
+The connection check in the iPhone app was blocked by the server's own security header, so the installed build most likely can't connect until the server is updated. Fixed, with a clear screen when the computer can't be reached, screens that refresh on return, and calendar and authenticator links that open their apps. See `implementation-log.md`. Open iPhone items: the rest of VAM-031 and VAM-033.
 
 **Needs a new TestFlight build:** the "Can't reach your Vamira" screen and pinch to zoom. Everything else arrives with a server update.
+
+**Scan and PDFs, same day.** Unsent pages survive closing the app, one page can be checked and retaken, whole PDFs can be read and shared, and text no longer slides under the clock. 109 of 109 server tests. Not built into the running app, and not tried on a real iPhone.
 
 ## Stress test, 2026-12-29
 

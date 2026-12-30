@@ -2,13 +2,13 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { I } from '../icons';
 
 /** Native modal dialog: the browser supplies the focus trap, Escape and focus return. */
-export function Dialog({ title, onClose, children, sheet }: { title: string; onClose: () => void; children: ReactNode; sheet?: boolean }) {
+export function Dialog({ title, onClose, children, sheet, full }: { title: string; onClose: () => void; children: ReactNode; sheet?: boolean; full?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   // Layout effect: close() must run while the dialog is still in the page, or the browser cannot hand focus back to the opener.
   useLayoutEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
   return (
-    <dialog ref={ref} className={`dialog ${sheet ? 'sheet' : ''}`} aria-labelledby={id}
+    <dialog ref={ref} className={`dialog ${sheet ? 'sheet' : ''} ${full ? 'full' : ''}`} aria-labelledby={id}
       onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
       <div className="dialog-body">
         <div className="dialog-head"><h2 id={id}>{title}</h2><button className="btn ghost icon" onClick={onClose} aria-label="Close"><I.x width={18} aria-hidden="true" /></button></div>
