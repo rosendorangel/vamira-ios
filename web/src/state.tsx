@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { api, ApiError, type ChatAnswer, type Workspace } from './api';
 import { captureFor } from './lib/capture';
 import { dropPlace } from './lib/place';
+import { matchStatusBar } from './lib/shell';
 import { I } from './icons';
 
 interface User { id: string; email: string; name: string; mfaEnabled: boolean }
@@ -52,6 +53,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, [forget]);
   useEffect(() => { void refresh(); }, [refresh]);
+  // The server was asleep at start-up: try again as soon as the person returns, for example from turning on Tailscale.
+  useEffect(() => { if (!bootError) return; const on = () => { if (!document.hidden) void refresh(); }; document.addEventListener('visibilitychange', on); return () => document.removeEventListener('visibilitychange', on); }, [bootError, refresh]);
   useEffect(() => { const on = () => void refresh(); window.addEventListener('vamira:signed-out', on); return () => window.removeEventListener('vamira:signed-out', on); }, [refresh]);
 
   const ws = workspaces.find((w) => w.id === wsId) ?? workspaces.find((w) => w.kind === 'personal') ?? workspaces[0] ?? null;
@@ -97,8 +100,18 @@ export function useResource<T = any>(url: string) {
     }
   }, [url]);
   useEffect(() => { live.current = url; void reload(); }, [url, reload]);
+  useReturn(reload);
   const now = state?.url === url ? state : null;
   return { data: now?.data ?? null, previous, error: now?.error ?? null, loading: !now, reload };
+}
+/** Runs when the person comes back after a while. A phone keeps the app frozen for days, and the iPhone app has no reload button. */
+function useReturn(fn: () => void, away = 30_000) {
+  useEffect(() => {
+    let left = 0;
+    const on = () => { if (document.hidden) left = Date.now(); else if (left && Date.now() - left > away) { left = 0; fn(); } };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, [fn, away]);
 }
 export const isNotFound = (e: Error | null) => e instanceof ApiError && e.status === 404;
 
@@ -116,7 +129,7 @@ export function usePoll(fn: () => void, active: boolean, ms = 2000) {
 
 const savedTheme = () => localStorage.getItem('vamira.theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 /** Called before the first render, so a dark-theme user never sees a light flash. */
-export const applyTheme = () => { document.documentElement.dataset.theme = savedTheme(); };
+export const applyTheme = () => { const t = savedTheme(); document.documentElement.dataset.theme = t; matchStatusBar(t); };
 export function useTheme() {
   const [theme, setTheme] = useState<string>(savedTheme);
   const toggle = () => { const t = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('vamira.theme', t); setTheme(t); applyTheme(); };

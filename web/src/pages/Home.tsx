@@ -32,7 +32,7 @@ export default function Home() {
 
       <form className="askbar" onSubmit={ask} role="search">
         <I.spark className="faint" aria-hidden="true" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={window.innerWidth < 600 ? 'Ask a question' : 'When does my car registration expire?'} aria-label="Ask about your documents" />
+        <input value={q} enterKeyHint="send" onChange={(e) => setQ(e.target.value)} placeholder={window.innerWidth < 600 ? 'Ask a question' : 'When does my car registration expire?'} aria-label="Ask about your documents" />
         <Simulated show={!!system?.ai?.simulated} label="Simulated" />
         <button className="btn primary" disabled={!q.trim()}>Ask</button>
       </form>

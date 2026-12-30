@@ -729,3 +729,6 @@ a.list-row[aria-current]:hover { background: var(--accent-soft); }
 .filing-panel .proof { position: static; max-height: none; }
 .filing-many ul { margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--border); } .filed-in { display: inline-flex; align-items: center; gap: 4px; color: var(--ok); font-weight: 560; }
 @media (max-width: 600px) { .filing { grid-template-columns: minmax(0, 1fr); gap: var(--s4); } }
+/* ---------- Answers on phones ---------- */
+@media (max-width: 860px) { .chat-end { scroll-margin-bottom: 116px; } } /* the end of an answer clears the question box */
+@media (max-width: 600px) { .talking .page-head .sub { display: none; } }

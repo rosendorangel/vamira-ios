@@ -121,3 +121,13 @@ Also fixed: a document deleted while it was still being read left an encrypted P
 **App.** Pages waiting on Scan survive an expired sign-in for the same person and are dropped for anyone else. Documents has "Show more", up to 2,000. Very long names wrap.
 
 **Limits.** The unpacked size is the one the file declares. A long text file can still pause the server for about a second. After a crash, a document that was being read starts again after about two minutes. Run on the embedded database with the offline reader; not on Postgres, Gemini, Safari, Firefox or a real iPhone. No schema change.
+
+## iPhone connection and return (2026-12-30, VAM-027 to VAM-030)
+
+**Connecting.** The app checks `/api/health` from its own origin. `secureHeaders` marks every answer same-origin only, so the browser blocked the check. That one address can now be read from anywhere; it only says `{"ok":true}`. Nothing else changed.
+
+**Connect screen** (`ios-app/www/`, new build). It checks before opening, says what to look at when there is no answer, retries every 5 seconds and on return, and always offers another address. It reads the reply, because Tailscale answers even when Vamira is stopped. `offline.html` is loaded by Capacitor when any page fails, instead of a blank screen. Pinch to zoom is on.
+
+**App.** Screens reload after 30 seconds or more away. Sign-in shows the address with a way to change it. Calendar and authenticator links open in a new window, which is the only kind Capacitor hands to other apps while `allowNavigation` is `*`. The clock and battery follow Vamira's theme.
+
+**Limits.** Checked in Chromium at iPhone size with the native parts simulated. Not run on a real iPhone or Safari. No schema change.

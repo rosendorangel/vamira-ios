@@ -15,6 +15,10 @@ The iPhone app is a thin native shell (Capacitor 9) around the Vamira web app. Y
 3. On first launch, enter your Vamira address: your Tailscale address from [Run on my computer](Run%20on%20my%20computer.md), such as `https://your-computer.tail1234.ts.net`. Tailscale must be on on the phone.
 4. To point the app at a different server later (for example after launch), go to **Settings > iPhone app > Switch server**.
 
+## If it can't connect
+
+Check that Tailscale is on, on the phone, that the computer is awake, and that Docker Desktop is running. The server must include the 2026-12-30 fix (VAM-027); older servers block the app's connection check.
+
 ## Notes
 
 - Codemagic's free allowance for a personal account is 250 Mac minutes a month (checked 2026-12-29).

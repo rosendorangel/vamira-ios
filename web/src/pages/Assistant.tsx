@@ -82,7 +82,7 @@ export default function Assistant() {
   useEffect(() => { if (seen.current === turns && !busy) return; seen.current = turns; end.current?.scrollIntoView({ block: 'nearest' }); }, [turns, busy]);
 
   return (
-    <div className="page narrow chat-page">
+    <div className={`page narrow chat-page ${turns.length ? 'talking' : ''}`}>
       <PageHead title="AI Assistant" sub={<>Answers come only from documents in <b>{ws!.name}</b>, with a link to every source.</>}>
         {turns.length > 0 && <button className="btn" onClick={() => { chat.epoch.current++; setBusy(false); setTurns([]); box.current?.focus(); }}>New conversation</button>}
       </PageHead>
@@ -98,11 +98,11 @@ export default function Assistant() {
           ? <div key={i} className="msg user">{t.content}</div>
           : <div key={i} className="msg assistant">{t.answer ? <AnswerBody a={t.answer} k={String(i)} /> : <div className="notice danger"><I.alert width={16} aria-hidden="true" /><span>No answer. {t.content}</span><button className="btn sm" onClick={() => ask(turns[i - 1].content)}>Try again</button></div>}</div>)}
         {busy && <div className="msg assistant muted"><span className="pulse">Searching your documents…</span></div>}
-        <div ref={end} />
+        <div ref={end} className="chat-end" />
       </div>
       <div className="composer">
         <form onSubmit={(e) => { e.preventDefault(); void ask(q); }}>
-          <textarea ref={box} rows={1} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your documents…" aria-label="Ask about your documents"
+          <textarea ref={box} rows={1} enterKeyHint="send" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask about your documents…" aria-label="Ask about your documents"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void ask(q); } }} />
           <button className="btn primary icon" disabled={!q.trim() || busy} aria-label="Send"><I.send width={16} aria-hidden="true" /></button>
         </form>
