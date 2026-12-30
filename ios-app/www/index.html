@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Vamira</title>
   <style>
-    :root { color-scheme: light dark; --bg: #f1f5f8; --card: #ffffff; --text: #10151d; --muted: #525b66; --accent: #27456a; --on-accent: #ffffff; --border: #dde4ea; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #0f131b; --card: #161b25; --text: #ebeff4; --muted: #a7b0bd; --accent: #85bcd2; --on-accent: #0f131b; --border: #2a3240; } }
+    :root { color-scheme: light dark; --bg: #f1f5f8; --card: #ffffff; --text: #10151d; --muted: #525b66; --accent: #27456a; --on-accent: #ffffff; --border: #dde4ea; --danger: #b3261e; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #0f131b; --card: #161b25; --text: #ebeff4; --muted: #a7b0bd; --accent: #85bcd2; --on-accent: #0f131b; --border: #2a3240; --danger: #f2a49b; } }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text);
       font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; padding: env(safe-area-inset-top) 20px env(safe-area-inset-bottom); }
@@ -14,13 +14,17 @@
     .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
     .brand img { width: 144px; height: 40px; display: block; }
     h1 { margin: 0; }
+    h2 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+    ul { margin: 0; padding-left: 20px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
     label { display: block; font-weight: 600; margin-bottom: 6px; }
     input { width: 100%; font: inherit; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: transparent; color: inherit; }
     button { width: 100%; margin-top: 14px; font: inherit; font-weight: 600; padding: 12px; border-radius: 10px; border: 0; background: var(--accent); color: var(--on-accent); }
     button.link { background: transparent; color: var(--accent); margin-top: 8px; }
     .hint { color: var(--muted); font-size: 14px; margin-top: 10px; }
-    .err { color: #b3261e; font-size: 14px; margin-top: 10px; min-height: 1em; }
+    button:disabled { opacity: 0.6; }
+    button { min-height: 44px; }
+    .err { color: var(--danger); font-size: 14px; margin-top: 10px; min-height: 1em; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -28,52 +32,95 @@
   <main>
     <div class="brand"><h1><img src="logo.svg" alt="Vamira" /></h1></div>
     <div class="card" id="connecting" hidden>
-      <div>Opening <b id="target"></b>…</div>
-      <button class="link" id="change">Use a different server</button>
+      <div role="status">Opening <b class="target"></b>…</div>
+      <button class="link change" type="button">Use a different address</button>
+    </div>
+    <div class="card" id="away" hidden>
+      <h2 role="status">Can't reach your Vamira</h2>
+      <p class="hint">Nothing is lost. Your documents are on <b class="target"></b>. Check that:</p>
+      <ul class="hint">
+        <li>Tailscale is on, on this iPhone</li>
+        <li>your computer is on and awake</li>
+        <li>Docker Desktop is running there</li>
+      </ul>
+      <p class="hint">Vamira opens by itself as soon as it answers.</p>
+      <button type="button" id="retry">Try again</button>
+      <button class="link change" type="button">Use a different address</button>
     </div>
     <form class="card" id="setup" hidden>
       <label for="url">Your Vamira address</label>
-      <input id="url" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://your-computer.tail1234.ts.net" required />
+      <input id="url" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://your-computer.tail1234.ts.net" required />
       <div class="hint">The https address of your Vamira server, for example your Tailscale address. Vamira keeps your documents on that server, not in this app.</div>
-      <div class="err" id="err"></div>
-      <button type="submit">Connect</button>
+      <div class="err" id="err" role="alert"></div>
+      <button type="submit" id="connect">Connect</button>
     </form>
   </main>
   <script>
-    const KEY = 'vamira.server';
+    const KEY = 'vamira.server', CONFIRMS = 'vamira.server.confirms';
     const $ = (id) => document.getElementById(id);
     let timer;
+    // One screen at a time. `turn` changes with it, so an answer that arrives late can't act on a screen the person has left.
+    let turn = 0;
+    function show(id) { clearTimeout(timer); turn++; for (const x of ['connecting', 'away', 'setup']) $(x).hidden = x !== id; return turn; }
     function normalise(v) {
-      v = v.trim().replace(/\/+$/, '');
+      v = v.trim();
       if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
-      return v;
+      const u = new URL(v);
+      if (!/^[a-z0-9.-]+$/i.test(u.hostname)) throw new Error('not an address');
+      return u.origin; // drops anything after the address, such as /documents
+    }
+    async function ask(url, mode) {
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+      try { return await fetch(url + '/api/health', { mode, cache: 'no-store', signal: ctrl.signal }); } finally { clearTimeout(t); }
+    }
+    /** True when Vamira answers. Tailscale also answers while Vamira itself is stopped, so the reply is read, not only received. */
+    async function check(url) {
+      try {
+        const r = await ask(url, 'cors');
+        const ok = r.ok && (await r.json()).ok === true;
+        if (ok) localStorage.setItem(CONFIRMS, url);
+        return ok;
+      } catch {
+        // A server from before 2026-12-30 doesn't let the app read its reply. One that has, always does.
+        if (localStorage.getItem(CONFIRMS) === url) return false;
+        try { await ask(url, 'no-cors'); return true; } catch { return false; }
+      }
     }
     function go(url) { window.location.replace(url + '/'); }
-    function showSetup(prefill) {
-      clearTimeout(timer);
-      $('connecting').hidden = true; $('setup').hidden = false;
-      if (prefill) $('url').value = prefill;
+    function setup(prefill) { show('setup'); if (prefill) $('url').value = prefill; }
+    async function open(url, first) {
+      const mine = first ? show('connecting') : turn;
+      if (await check(url)) { if (mine === turn) go(url); return; }
+      if (mine !== turn) return;
+      if (first) show('away');
+      timer = setTimeout(() => open(url), 5000);
     }
-    $('change').addEventListener('click', () => showSetup(localStorage.getItem(KEY)));
+    const saved = localStorage.getItem(KEY);
+    document.querySelectorAll('.target').forEach((el) => { el.textContent = (saved || '').replace(/^https:\/\//, ''); });
+    document.querySelectorAll('.change').forEach((el) => el.addEventListener('click', () => setup(saved)));
+    $('retry').addEventListener('click', () => open(saved, true));
+    // Coming back from Tailscale or Settings: try at once.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('away').hidden) { clearTimeout(timer); open(saved); } });
     $('setup').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const url = normalise($('url').value);
+      const button = $('connect');
       $('err').textContent = '';
-      if (!/^https:\/\//i.test(url)) { $('err').textContent = 'Use an https address (Tailscale gives you one).'; return; }
-      try {
-        const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
-        await fetch(url + '/api/health', { mode: 'no-cors', signal: ctrl.signal }); clearTimeout(t);
-      } catch { $('err').textContent = 'Could not reach that address. Check that your computer is on and Tailscale is connected.'; return; }
+      let url;
+      try { url = normalise($('url').value); } catch { $('err').textContent = "That doesn't look like an address. It should be like https://your-computer.tail1234.ts.net"; return; }
+      if (!/^https:/i.test(url)) { $('err').textContent = 'Use an https address (Tailscale gives you one).'; return; }
+      const mine = turn;
+      button.disabled = true; button.textContent = 'Connecting…';
+      const ok = await check(url);
+      button.disabled = false; button.textContent = 'Connect';
+      if (mine !== turn) return;
+      if (!ok) { $('err').textContent = "Vamira didn't answer at that address. Check the spelling, that Tailscale is on, and that your computer is awake with Docker Desktop running."; return; }
       localStorage.setItem(KEY, url);
       go(url);
     });
-    const saved = localStorage.getItem(KEY);
-    if (new URLSearchParams(location.search).has('change')) showSetup(saved);
-    else if (saved) {
-      $('target').textContent = saved.replace(/^https:\/\//, '');
-      $('connecting').hidden = false;
-      timer = setTimeout(() => go(saved), 1200);
-    } else showSetup();
+    // The app may have set the clock and battery for its own theme. This screen follows the phone.
+    window.Capacitor?.nativePromise?.('SystemBars', 'setStyle', { style: 'DEFAULT' })?.catch(() => {});
+    if (!saved || new URLSearchParams(location.search).has('change')) setup(saved);
+    else open(saved, true);
   </script>
 </body>
 </html>

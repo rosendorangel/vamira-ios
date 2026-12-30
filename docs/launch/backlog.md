@@ -35,3 +35,15 @@ Severity: S1 blocks safe use or launch, S2 harms a core task, S3 friction. Statu
 | VAM-024 | Security findings from `npm audit` not reviewed | Not run | S2 | **Reviewed** 2026-12-29: hono updated. Two remain through exceljs (unzipper, uuid) with no safe update yet; Vamira never unpacks to disk |
 | VAM-025 | An empty (0-byte) file is accepted and stored as a document that needs review | Found while testing uploads, 2026-12-29 | S3 | **Done**: empty files are refused by name, 2026-12-29 |
 | VAM-026 | Switching workspace on Scan drops pages not yet uploaded. The screen says to switch first, but nothing asks | Read in the code, 2026-12-29 | S2 | **Done**: pages and failed files wait in their own workspace, with a notice and "Move to" in the other |
+
+### Added 2026-12-30 (session 5, iPhone)
+
+| ID | Item | Evidence | Sev | Status |
+|---|---|---|---|---|
+| VAM-027 | The iPhone app could not connect: the server's own security header blocked the app's connection check | Reproduced in Chromium; `server/test/health.test.ts` | S1 | **Done** on the server. Needs the PC updated, not a new build. Not yet confirmed on a real iPhone |
+| VAM-028 | With the computer or Tailscale off, the iPhone app opened a blank screen with no way out | Read in `ios-app/www/index.html` and Capacitor's source | S1 | **Done**, needs a new TestFlight build |
+| VAM-029 | "Add to Apple Calendar" and "Open in authenticator app" did nothing in the iPhone app | Read in Capacitor's source | S2 | **Done**, not yet confirmed on a real iPhone |
+| VAM-030 | Screens kept old information after returning to the app | Browser check | S2 | **Done**. Still open: a time limit on slow loading |
+| VAM-031 | Download links replace the iPhone app with the file, with no way back | Read in Capacitor's source | S1 | Open |
+| VAM-032 | iPhones show only the first page of a PDF in the document view | Reported WebKit behavior | S2 | Open |
+| VAM-033 | On a phone the shutter button sits below the fold, and the camera can stay on if the person leaves before allowing it | Seen at 390 px; read in the code | S2 | Open |

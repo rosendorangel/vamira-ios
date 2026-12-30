@@ -1,6 +1,12 @@
 # Vamira launch status
 
-_Last updated: 2026-12-29 (session 4). Read this first when resuming._
+_Last updated: 2026-12-30 (session 5). Read this first when resuming._
+
+## Session 5, 2026-12-30: iPhone app
+
+The connection check in the iPhone app was blocked by the server's own security header, so the installed build most likely can't connect until the server is updated. Fixed, with a clear screen when the computer can't be reached, screens that refresh on return, and calendar and authenticator links that open their apps. See `implementation-log.md`. Open iPhone items: VAM-031 to VAM-033.
+
+**Needs a new TestFlight build:** the "Can't reach your Vamira" screen and pinch to zoom. Everything else arrives with a server update.
 
 ## Stress test, 2026-12-29
 

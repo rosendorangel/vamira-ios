@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useApp } from '../state';
 import { Field, PageHead } from '../components/ui';
 import { deviceLabel, fmtDate } from '../lib/format';
+import { CONNECT_SCREEN, inApp } from '../lib/shell';
 import { I } from '../icons';
 import { Dialog } from '../components/Dialog';
 
@@ -17,6 +18,7 @@ function CalendarFeed() {
   const create = guard(async () => { const r = await api.post(feed); setUrl(r.url); setEnabled(true); });
   const off = guard(async () => { await api.del(feed); setUrl(null); setEnabled(false); toast('Calendar link turned off'); });
   const offLegacy = guard(async () => { await api.del(`${feed}&legacy=1`); setLegacy(false); toast('Old combined calendar link turned off'); });
+  const other = inApp ? '_blank' : undefined; // the app hands only new-window links to other apps
   const webcal = url?.replace(/^https?:/, 'webcal:');
   const copy = guard(async () => { await navigator.clipboard.writeText(url!); toast('Link copied'); });
   return (
@@ -28,7 +30,7 @@ function CalendarFeed() {
         <div className="stack">
           <div className="mono well">{url}</div>
           <div className="row wrap">
-            <a className="btn primary" href={webcal}>Add to Apple Calendar</a>
+            <a className="btn primary" href={webcal} target={other}>Add to Apple Calendar</a>
             <button className="btn" onClick={copy}><I.link width={15} aria-hidden="true" />Copy link</button>
             <button className="btn ghost" onClick={off}>Turn off</button>
           </div>
@@ -131,12 +133,12 @@ export default function Settings() {
 
         <CalendarFeed />
 
-        {navigator.userAgent.includes('VamiraApp') && (
+        {inApp && (
           <section className="card card-pad">
             <h2 className="section-title">iPhone app</h2>
             <div className="row between wrap">
               <span className="muted">Connected to <span className="mono">{location.host}</span></span>
-              <a className="btn" href="capacitor://localhost/?change=1">Switch server</a>
+              <a className="btn" href={CONNECT_SCREEN}>Switch server</a>
             </div>
           </section>
         )}
@@ -147,7 +149,7 @@ export default function Settings() {
             <div className="stack">
               <div>Add this key to your authenticator app (1Password, Google Authenticator, Authy…), then enter the 6-digit code.</div>
               <div className="mono well">{mfa.secret}</div>
-              <a className="link" href={mfa.otpauthUrl}>Open in authenticator app</a>
+              <a className="link" href={mfa.otpauthUrl} target={inApp ? '_blank' : undefined}>Open in authenticator app</a>
               <div className="form-row"><Field label="6-digit code">{(p) => <input {...p} className="input num" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />}</Field>
                 <button className="btn primary" onClick={async () => { try { await api.post('/api/auth/mfa/confirm', { code }); await refresh(); setMfa(null); toast('Two-step verification enabled'); } catch (e: any) { toast(e.message); } }}>Verify</button></div>
             </div>

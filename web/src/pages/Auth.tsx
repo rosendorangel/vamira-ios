@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useApp } from '../state';
 import { Logo } from '../components/Logo';
 import { Field, usePageTitle } from '../components/ui';
+import { CONNECT_SCREEN, inApp } from '../lib/shell';
 
 export default function Auth() {
   const { refresh, mfaPending } = useApp();
@@ -51,6 +52,7 @@ export default function Auth() {
             <button type="button" className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setErr(''); }}>{mode === 'login' ? 'Create an account' : 'Sign in'}</button>
           </p>
         )}
+        {inApp && <p className="hint" style={{ textAlign: 'center', marginBottom: 0 }}>Connected to {location.host}. <a className="link" href={CONNECT_SCREEN}>Change</a></p>}
       </form>
     </main>
   );

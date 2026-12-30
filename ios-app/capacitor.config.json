@@ -5,11 +5,13 @@
   "server": {
     "allowNavigation": [
       "*"
-    ]
+    ],
+    "errorPath": "offline.html"
   },
   "ios": {
     "contentInset": "never",
     "limitsNavigationsToAppBoundDomains": false,
-    "appendUserAgent": "VamiraApp"
+    "appendUserAgent": "VamiraApp",
+    "zoomEnabled": true
   }
 }

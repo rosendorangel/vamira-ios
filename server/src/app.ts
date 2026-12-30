@@ -12,6 +12,8 @@ import { HttpError } from './lib/util.js';
 
 export function buildApp(ctx: AppContext) {
   const app = new Hono<Env>();
+  // Registered first so it has the last word over secureHeaders.
+  app.use('/api/health', async (c, next) => { await next(); c.res.headers.set('cross-origin-resource-policy', 'cross-origin'); });
   app.use('*', secureHeaders({
     contentSecurityPolicy: {
       defaultSrc: ["'self'"], imgSrc: ["'self'", 'blob:', 'data:'], frameSrc: ["'self'", 'blob:'], objectSrc: ["'self'", 'blob:'],
@@ -32,7 +34,9 @@ export function buildApp(ctx: AppContext) {
   });
   app.use('/api/workspaces/:wid/documents', bodyLimit({ maxSize: ctx.cfg.maxUploadBytes * 10, onError: (c) => c.json({ error: 'Upload too large' }, 413) }));
 
-  app.get('/api/health', (c) => c.json({ ok: true }));
+  // The iPhone app checks this address from its own origin before opening it. Nothing private is in the answer,
+  // and without these two headers the browser hides it and the app says the server can't be reached.
+  app.get('/api/health', (c) => { c.header('access-control-allow-origin', '*'); return c.json({ ok: true }); });
   app.get('/api/system', (c) => {
     if (!c.get('user')) return c.json({ error: 'Sign in required' }, 401);
     return c.json({
